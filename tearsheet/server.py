@@ -1,3 +1,5 @@
+from importlib.metadata import version
+
 from mcp.types import ToolAnnotations
 
 from tearsheet.validation import StrictMCPServer
@@ -16,7 +18,9 @@ Tearsheet: stock prices, fundamentals, indicators, backtests and charts from Yah
 """
 
 # This is the shared MCP server instance
-mcp = StrictMCPServer("tearsheet_mcp", instructions=INSTRUCTIONS)
+mcp = StrictMCPServer(
+    "tearsheet_mcp", instructions=INSTRUCTIONS, version=version("tearsheet")
+)
 
 # Tools that only read from Yahoo Finance.
 READ_ONLY_REMOTE = ToolAnnotations(

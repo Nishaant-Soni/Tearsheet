@@ -175,7 +175,8 @@ def _simulate(
     if early_cross:
         notes.append(
             f"The first trade's signal fired on {early[0].signal_date.date()}, the last "
-            f"warm-up bar before the range, and filled at the first in-range open."
+            "warm-up bar before the range, and filled at the first in-range open. "
+            "buy_signals_in_range does not count it."
         )
     elif early:
         notes.append(

@@ -265,11 +265,16 @@ async def _get_actions(ticker: str, kind: str) -> list[DatedValue]:
     return await _actions_cache.get_or_load((kind, ticker), DAILY_TTL, load)
 
 
-async def get_dividends(ticker: str, start: date | None = None) -> list[DatedValue]:
-    """Cash dividends per share by ex-date, oldest first. Empty for non-payers."""
+async def get_dividends(
+    ticker: str, start: date | None = None, end: date | None = None
+) -> list[DatedValue]:
+    """Cash dividends per share with ex-dates in [start, end], oldest first. Empty for
+    non-payers."""
     events = await _get_actions(ticker, "dividends")
     if start is not None:
         events = [e for e in events if e.date >= start.isoformat()]
+    if end is not None:
+        events = [e for e in events if e.date <= end.isoformat()]
     return events
 
 

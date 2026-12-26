@@ -1,7 +1,32 @@
 # Changes
 
-Released as **v1.0.0** (MIT licensed). Install a pinned release with
+MIT licensed. Install a pinned release by its tag, e.g.
 `uvx --from git+https://github.com/Nishaant-Soni/Tearsheet@v1.0.0 tearsheet`.
+
+## 1.1.0
+
+New:
+- `tearsheet_get_dividends` takes an inclusive `end_date`, so `count` and `total` can
+  cover one year.
+- `tearsheet_backtest_ma_crossover` returns `buy_signals_in_range` and
+  `sell_signals_in_range`. They count only crossovers inside the range;
+  `buy_signal_dates` can also list one from the last warm-up bar.
+- Every tool has a display title, and the server reports its version to clients.
+
+Changed results (details under "Follow-ups after the addendum"):
+- P/E is always trailing twelve months, per listed share.
+- P/B is market cap / equity. It is right for ADRs and share classes, and works for
+  prices quoted in pence, cents and agorot.
+- Revenue is gross profit plus cost of revenue when Yahoo has no total.
+- Prices below 1 keep 6 significant digits.
+- A metric that is null everywhere says why.
+
+May break callers:
+- Parameters a tool does not have are errors instead of being ignored.
+- `inputs_used` for P/E and P/B has `trailing_eps` and `market_cap` in place of
+  `diluted_eps` and the share count.
+
+The rest of this file covers 1.0.0 and the details of the changes above.
 
 Tracks the refactor described in the refactor spec: tool renames, behavior changes,
 deviations from the spec, regression coverage and the evaluation result.

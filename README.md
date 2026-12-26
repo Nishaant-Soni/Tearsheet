@@ -20,7 +20,7 @@ Every analysis and plot tool takes a **ticker and a date range** and fetches the
 | `tearsheet_get_quote` | Latest price, previous close, day change, market cap and shares outstanding |
 | `tearsheet_get_price_history` | OHLCV history for 1 to 10 tickers. Returns a summary by default, rows on request |
 | `tearsheet_get_company_info` | Name, type, exchange, sector, industry, country and website |
-| `tearsheet_get_dividends` | Cash dividends per share by ex-date |
+| `tearsheet_get_dividends` | Cash dividends per share by ex-date, with the count and total for an optional date window |
 | `tearsheet_get_splits` | Stock split history (new shares per old share) |
 | `tearsheet_get_financial_statement` | Income statement, balance sheet or cash flow, annual or quarterly, with standard field names |
 
@@ -61,6 +61,7 @@ Plot tools return the image, a short text summary (file path, date range, last c
 - **fills at the open of bar t+1**, never at the signal bar's close. A signal on the last bar is not filled. A signal on the last warm-up bar fills at the first in-range open and keeps its earlier `signal_date`,
 - with `entry_mode="crossover"` (default) enters only on a fresh buy signal; with `entry_mode="state"` is long whenever the short SMA is above the long SMA, including from the first in-range bar,
 - lists only crossovers in `buy_signal_dates` and `sell_signal_dates`. A state-mode entry at the start of the range is not a crossover, so it appears in `trades` but not in `buy_signal_dates`,
+- counts crossovers inside the range in `buy_signals_in_range` and `sell_signals_in_range`. A crossover on the last warm-up bar is in `buy_signal_dates` but not in the count,
 - is long-only, fully invested or flat,
 - charges `cost_bps` (default 5) on every entry and exit, with no other slippage model,
 - marks the position to market every day, so max drawdown includes dips during open trades,

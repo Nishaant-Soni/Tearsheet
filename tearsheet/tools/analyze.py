@@ -221,7 +221,7 @@ async def backtest_ma_crossover(
     dates from the daily mark-to-market curve, win_rate, avg_trade_return,
     exposure. num_trades counts completed round trips. trades list signal_date,
     entry/exit fills and return; buy_signal_dates and sell_signal_dates list every
-    crossover.
+    crossover; buy_signals_in_range and sell_signals_in_range count those in the range.
 
     Example: {"ticker": "MSFT", "start_date": "2023-01-01", "end_date":
               "2023-12-31", "short_window": 20, "long_window": 50}
@@ -250,6 +250,7 @@ async def backtest_ma_crossover(
         hist.first_in_range,
         entry_mode,
     )
+    first_day = hist.in_range.index[0]
     return BacktestResult(
         ticker=ticker,
         start_date=str(rng.start),
@@ -289,6 +290,8 @@ async def backtest_ma_crossover(
             )
             for t in bt.trades
         ],
+        buy_signals_in_range=sum(d >= first_day for d in bt.buy_signals),
+        sell_signals_in_range=sum(d >= first_day for d in bt.sell_signals),
         buy_signal_dates=[_day(d) for d in bt.buy_signals],
         sell_signal_dates=[_day(d) for d in bt.sell_signals],
         notes=[*hist.notes, *bt.notes],
