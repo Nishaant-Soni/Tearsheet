@@ -5,7 +5,15 @@ import pandas as pd
 import pytest
 
 from tearsheet.data.market import normalize_history
-from tearsheet.serialize import clean, downsample_positions, num, summarize, to_rows
+from tearsheet.serialize import (
+    clean,
+    downsample_positions,
+    num,
+    price,
+    price_text,
+    summarize,
+    to_rows,
+)
 from tests.conftest import make_ohlcv
 
 
@@ -70,3 +78,33 @@ def test_normalize_history_tz_naive_lowercase():
     assert list(df.columns) == ["open", "high", "low", "close", "volume"]
     assert df.index.tz is None and df.index.name == "date"
     assert isinstance(df.index, pd.DatetimeIndex)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (123.456789, 123.4568),
+        (1.0, 1.0),
+        (2.54282944, 2.5428),
+        (-9.87654321, -9.8765),
+        (0.123456789, 0.123457),
+        (3.1600000056641875e-06, 3.16e-06),
+        (-0.006175889167934656, -0.00617589),
+        (0.0, 0.0),
+        (float("nan"), None),
+    ],
+)
+def test_price_keeps_significant_digits_below_one(value, expected):
+    assert price(value) == expected
+
+
+def test_price_text_has_no_exponent():
+    assert price_text(3.16e-06) == "0.00000316"
+    assert price_text(120.0) == "120.0" and price_text(None) == "n/a"
+
+
+def test_small_prices_survive_in_summary_and_rows():
+    df = normalize_history(make_ohlcv([3.2e-06, 3.1e-06, 3.16e-06]))
+    s = summarize(df)
+    assert (s.first_close, s.min_close, s.last_close) == (3.2e-06, 3.1e-06, 3.16e-06)
+    assert to_rows(df, 10)[0][-1].close == 3.16e-06

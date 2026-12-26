@@ -249,11 +249,18 @@ def acme(fake_yahoo: FakeYahoo) -> FakeSymbol:
     }
     return fake_yahoo.add(
         "ACME",
-        fast_info={"lastPrice": 40.0, "previousClose": 39.0, "currency": "USD"},
+        fast_info={
+            "lastPrice": 40.0,
+            "previousClose": 39.0,
+            "currency": "USD",
+            "marketCap": 4000.0,
+            "shares": 100.0,
+        },
         info={
             "longName": "Acme Corp",
             "quoteType": "EQUITY",
             "financialCurrency": "USD",
+            "trailingEps": 2.0,
         },
         statements={
             "financials": make_statement(income, ANNUAL_ENDS),

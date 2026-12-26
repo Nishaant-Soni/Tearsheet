@@ -75,3 +75,33 @@ async def test_negative_equity_roe_is_null(ticker):
     assert negative, f"{ticker} no longer reports negative equity; pick another ticker"
     for p in negative:
         assert p["metrics"]["roe"] is None
+
+
+@pytest.mark.parametrize("ticker", ["AAPL", "BRK-B", "TSM", "BP.L"])
+async def test_pe_ratio_is_reported_and_plausible(ticker):
+    # Catches Yahoo dropping EPS, ADR/share-class mismatches and pence vs pounds.
+    r = await call(
+        "tearsheet_get_fundamentals", {"ticker": ticker, "metrics": ["pe_ratio"]}
+    )
+    assert r["periods"], r["notes"]
+    assert 2 < r["periods"][0]["metrics"]["pe_ratio"] < 200
+
+
+@pytest.mark.parametrize("ticker", ["AAPL", "BRK-B", "BP", "HSBC"])
+async def test_pb_ratio_is_plausible_for_adrs_and_share_classes(ticker):
+    r = await call(
+        "tearsheet_get_fundamentals", {"ticker": ticker, "metrics": ["pb_ratio"]}
+    )
+    pb = r["periods"][0]["metrics"]["pb_ratio"]
+    q = await call("tearsheet_get_quote", {"ticker": ticker})
+    equity = next(iter(r["inputs_used"].values()))["stockholders_equity"]
+    assert pb == pytest.approx(q["market_cap"] / equity, rel=0.05)
+    assert 0.3 < pb < (100 if ticker == "AAPL" else 5)
+
+
+async def test_small_price_quote_is_not_rounded_to_zero():
+    q = await call("tearsheet_get_quote", {"ticker": "SHIB-USD"})
+    assert 0 < q["last_price"] < 0.01 and q["previous_close"] > 0
+    assert q["change_pct"] == pytest.approx(
+        q["last_price"] / q["previous_close"] - 1, abs=2e-4
+    )

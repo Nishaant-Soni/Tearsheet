@@ -39,7 +39,7 @@ from tearsheet.models import (
     Window,
     resolve_range,
 )
-from tearsheet.serialize import RATIO_DP, frame_rows, num, series_summary
+from tearsheet.serialize import RATIO_DP, frame_rows, num, price, series_summary
 from tearsheet.server import PURE_COMPUTE, READ_ONLY_REMOTE, mcp
 from tearsheet.tools.common import load_fundamentals
 
@@ -114,10 +114,14 @@ async def calculate_indicator(
             f"Only {len(hist.df)} bars available including warm-up, too few for these "
             "parameters; every value is null. Use an earlier start_date."
         )
+    in_price_units = indicator in indicators.PRICE_UNIT_INDICATORS
     rows, truncated = None, False
     if response_format == "rows":
         rows, truncated = frame_rows(
-            out.assign(close=df["close"])[["close", *out.columns]], max_rows, intraday
+            out.assign(close=df["close"])[["close", *out.columns]],
+            max_rows,
+            intraday,
+            {"close", *(out.columns if in_price_units else ())},
         )
     return IndicatorResult(
         ticker=ticker,
@@ -126,8 +130,10 @@ async def calculate_indicator(
         start_date=str(rng.start),
         end_date=str(rng.end),
         params=params,
-        last_close=num(df["close"].iloc[-1]),
-        summary={c: series_summary(out[c], intraday) for c in out.columns},
+        last_close=price(df["close"].iloc[-1]),
+        summary={
+            c: series_summary(out[c], intraday, in_price_units) for c in out.columns
+        },
         response_format=response_format,
         rows=rows,
         truncated=truncated,
@@ -262,10 +268,10 @@ async def backtest_ma_crossover(
             BacktestTrade(
                 signal_date=_day(t.signal_date),
                 entry_date=_day(t.entry_date),
-                entry_price=num(t.entry_price),
+                entry_price=price(t.entry_price),
                 exit_signal_date=_day(t.exit_signal_date),
                 exit_date=_day(t.exit_date),
-                exit_price=num(t.exit_price),
+                exit_price=price(t.exit_price),
                 return_=num(t.ret, RATIO_DP),
                 open_at_end=t.open_at_end,
             )
@@ -300,18 +306,16 @@ async def get_fundamentals(
     and pb_ratio are null with a note; book_value_per_share stays negative.
 
     pe_ratio, pb_ratio and dividend_yield use the current price (as_of_price) and
-    each fill one period, listed in as_of_price.applies_to: pe_ratio the newest with
-    diluted EPS (TTM of 4 quarters for quarterly; null when EPS <= 0), pb_ratio the
-    newest with equity and shares, dividend_yield the newest. Partially reported
-    periods carry a note. dividend_yield = trailing 12 months of
-    dividends / price. inputs_used lists the inputs per period; notes explain
-    fallbacks and nulls.
+    each fill one period, listed in as_of_price.applies_to: pb_ratio (market
+    cap / equity) the newest with equity, the other two the newest. pe_ratio = price /
+    trailing-12-month EPS for both annual and quarterly (null when EPS <= 0);
+    dividend_yield = trailing 12 months of dividends / price. Partially reported periods carry a note.
+    inputs_used lists the inputs per period; notes explain fallbacks and nulls.
 
     Example: {"ticker": "AAPL", "metrics": ["gross_margin", "debt_to_equity"]}
     """
-    data = await load_fundamentals(
-        ticker, period, list(dict.fromkeys(metrics or ALL_METRICS))
-    )
+    requested = list(dict.fromkeys(metrics or ALL_METRICS))
+    data = await load_fundamentals(ticker, period, requested)
     table = data.table
     rows = [
         FundamentalsPeriod(
@@ -325,6 +329,9 @@ async def get_fundamentals(
         if any(v is not None for v in values.values())
     ]
     kept = {r.period_end for r in rows}
+    null_metrics = [
+        m for m in requested if all(values[m] is None for _, values in table.periods)
+    ]
     # A partly reported period newer than everything returned would otherwise vanish
     # silently ("where is FY2026?"); aged-out older columns are expected to drop off.
     left_out = [
@@ -340,9 +347,9 @@ async def get_fundamentals(
         as_of_price=data.as_of,
         periods=rows,
         inputs_used={
-            end: {k: num(v) for k, v in used.items()}
+            end: {k: price(v) for k, v in used.items()}
             for end, used in table.inputs_used.items()
             if end in kept
         },
-        notes=[*left_out, *data.notes_for(kept)],
+        notes=[*left_out, *data.notes_for(kept, null_metrics)],
     )

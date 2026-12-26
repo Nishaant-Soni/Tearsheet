@@ -44,10 +44,20 @@ def test_pe_none_for_non_positive_eps():
         out = r.pe_ratio(40.0, eps)
         assert out.value is None and "EPS <= 0" in out.notes[0]
     assert r.pe_ratio(40.0, 2.0).value == 20.0
+    assert r.pe_ratio(40.0, None).value is None
+
+
+@pytest.mark.parametrize("currency", ["GBp", "ZAc", "ILA"])
+def test_pe_converts_prices_quoted_in_hundredths(currency):
+    # BP.L: 561.7 pence against EPS of 0.42 pounds is 13.4x, not 1337x.
+    out = r.pe_ratio(561.7, 0.42, currency)
+    assert out.value == pytest.approx(13.374, abs=1e-3)
+    assert any(f"converted from {currency}" in n for n in out.notes)
+    assert r.pe_ratio(561.7, 0.42, "GBP").value == pytest.approx(1337.4, abs=0.1)
 
 
 def test_pb_none_for_negative_book_value():
-    out = r.pb_ratio(40.0, {"stockholders_equity": -10.0, "shares_outstanding": 5.0})
+    out = r.pb_ratio(40.0, {"stockholders_equity": -10.0})
     assert out.value is None and out.notes
 
 
@@ -78,32 +88,18 @@ def test_dividend_yield():
     assert r.dividend_yield(50.0, 1.0).value == 0.02
 
 
-def test_pe_eps_annual_and_ttm():
-    periods = [("q4", {"diluted_eps": 1.0}), ("q3", {"diluted_eps": 0.5})] * 2
-    assert r.pe_eps(periods, "quarterly")[:2] == (0, 3.0)
-    assert r.pe_eps(periods[:3], "quarterly")[1] is None
-    assert r.pe_eps(periods, "annual") == (0, 1.0, None)
-    assert r.pe_eps([("x", {})], "annual") == (None, None, None)
-
-
-def test_pe_eps_skips_newest_periods_without_eps():
-    periods = [
-        ("2026", {}),
-        ("2025", {"diluted_eps": 2.0}),
-        ("2024", {"diluted_eps": 1.0}),
-    ]
-    assert r.pe_eps(periods, "annual") == (1, 2.0, None)
-    # TTM needs 4 consecutive quarters ending at the newest one with EPS.
-    q = [("q5", {})] + [(f"q{i}", {"diluted_eps": 0.5}) for i in (4, 3, 2, 1)]
-    assert r.pe_eps(q, "quarterly")[:2] == (1, 2.0)
-
-
 def _market(**kw):
-    base = dict(price=40.0, period="annual", ttm_dividends=1.0, currency_mismatch=None)
+    base = dict(
+        price=40.0,
+        ttm_dividends=1.0,
+        currency_mismatch=None,
+        trailing_eps=2.0,
+        market_cap=4000.0,
+    )
     return r.MarketInputs(**{**base, **kw})
 
 
-FULL = {"diluted_eps": 2.0, "stockholders_equity": 2000.0, "shares_outstanding": 100.0}
+FULL = {"stockholders_equity": 2000.0, "shares_outstanding": 100.0}
 
 
 def test_market_metrics_fill_latest_period_only():
@@ -121,14 +117,14 @@ def test_market_metrics_fill_latest_period_only():
     }
 
 
-def test_currency_mismatch_skips_pe_pb():
+def test_currency_mismatch_skips_pb_only():
     t = r.compute_fundamentals(
         [("2025", FULL)],
         ["pe_ratio", "pb_ratio"],
         _market(currency_mismatch="TWD vs USD"),
     )
-    assert t.periods[0][1] == {"pe_ratio": None, "pb_ratio": None}
-    assert t.notes == ["TWD vs USD"]
+    assert t.periods[0][1] == {"pe_ratio": 20.0, "pb_ratio": None}
+    assert "TWD vs USD" in t.notes
 
 
 def test_null_metric_gets_missing_input_note():
@@ -137,9 +133,17 @@ def test_null_metric_gets_missing_input_note():
     assert t.notes == ["gross_margin: null because cost_of_revenue not reported."]
 
 
+def test_zero_denominator_gets_a_note():
+    f = {"net_income": 1.0, "revenue": 0.0}
+    t = r.compute_fundamentals([("2025", f)], ["net_margin"], None)
+    assert t.notes == ["net_margin: null because its denominator is zero."]
+
+
 @pytest.mark.parametrize("name", r.ALL_METRICS)
 def test_every_metric_handles_empty_fields(name):
-    t = r.compute_fundamentals([("2025", {})], [name], _market(price=None))
+    t = r.compute_fundamentals(
+        [("2025", {})], [name], _market(price=None, trailing_eps=None, market_cap=None)
+    )
     assert t.periods[0][1][name] is None
 
 
@@ -230,23 +234,13 @@ def test_positive_equity_ratios_unchanged():
 
 
 def test_partial_newest_period_does_not_blank_pb():
-    # Like SBUX FY2026: EPS released, balance sheet not yet.
-    periods = [
-        ("2026", {"diluted_eps": 2.5}),
-        (
-            "2025",
-            {
-                "diluted_eps": 2.0,
-                "stockholders_equity": 2000.0,
-                "shares_outstanding": 100.0,
-            },
-        ),
-    ]
+    # Like SBUX FY2026: income figures released, balance sheet not yet.
+    periods = [("2026", {"revenue": 2.5}), ("2025", FULL)]
     t = r.compute_fundamentals(
         periods, ["pe_ratio", "pb_ratio", "dividend_yield"], _market()
     )
     newest, prior = t.periods[0][1], t.periods[1][1]
-    assert newest == {"pe_ratio": 16.0, "pb_ratio": None, "dividend_yield": 0.025}
+    assert newest == {"pe_ratio": 20.0, "pb_ratio": None, "dividend_yield": 0.025}
     assert prior == {"pe_ratio": None, "pb_ratio": 2.0, "dividend_yield": None}
     assert t.applies_to == {
         "pe_ratio": "2026",
@@ -271,30 +265,6 @@ def test_notes_for_filters_to_kept_periods():
 
 
 # ---- follow-up: partly reported periods (core fields missing) are skipped
-
-
-def test_pe_skips_period_whose_income_statement_is_partly_reported():
-    # Like SBUX FY2026: diluted EPS present, revenue and net income not yet.
-    periods = [
-        ("2026", {"diluted_eps": 2.21}),
-        ("2025", {"diluted_eps": 1.63, "revenue": 37.0, "net_income": 1.86}),
-    ]
-    reported = {"2026": set(), "2025": {"income_statement"}}
-    t = r.compute_fundamentals(periods, ["pe_ratio"], _market(price=109.57), reported)
-    assert t.periods[0][1]["pe_ratio"] is None
-    assert t.periods[1][1]["pe_ratio"] == pytest.approx(109.57 / 1.63, abs=1e-4)
-    assert t.applies_to == {"pe_ratio": "2025"}
-    assert (
-        "pe_ratio uses 2025, the newest fully reported period with diluted EPS."
-        in t.notes
-    )
-
-
-def test_pe_falls_back_to_partial_period_with_a_caveat():
-    periods = [("2026", {"diluted_eps": 2.0})]
-    t = r.compute_fundamentals(periods, ["pe_ratio"], _market(), {"2026": set()})
-    assert t.periods[0][1]["pe_ratio"] == 20.0
-    assert any("only partly reported" in n for n in t.notes)
 
 
 def test_pb_skips_partly_reported_balance_sheet():

@@ -28,8 +28,12 @@ def part(fake_yahoo):
     }
     return fake_yahoo.add(
         "PART",
-        fast_info={"lastPrice": 40.0, "currency": "USD"},
-        info={"longName": "Partial Co", "financialCurrency": "USD"},
+        fast_info={"lastPrice": 40.0, "currency": "USD", "marketCap": 4000.0},
+        info={
+            "longName": "Partial Co",
+            "financialCurrency": "USD",
+            "trailingEps": 2.0,
+        },
         statements={
             "financials": make_statement(income, INCOME_ENDS),
             "balance_sheet": make_statement(balance, BALANCE_ENDS),
@@ -124,20 +128,15 @@ async def test_market_ratios_use_newest_period_with_their_inputs(part):
         {"ticker": "PART", "metrics": ["pe_ratio", "pb_ratio", "dividend_yield"]},
     )
     by_end = {p["period_end"]: p["metrics"] for p in out["periods"]}
-    # P/E from the newest EPS (2025), P/B from the newest balance sheet (2026).
-    assert by_end["2025-12-31"]["pe_ratio"] == 20.0
+    # P/E is trailing twelve months, so it sits on the newest period.
+    assert by_end["2026-12-31"]["pe_ratio"] == 20.0
     assert by_end["2026-12-31"]["pb_ratio"] == pytest.approx(40.0 / 22.0, abs=1e-4)
     assert out["as_of_price"]["applies_to"] == {
-        "pe_ratio": "2025-12-31",
+        "pe_ratio": "2026-12-31",
         "pb_ratio": "2026-12-31",
         "dividend_yield": "2026-12-31",
     }
     assert out["as_of_price"]["applies_to_period_end"] == "2026-12-31"
-    assert any(
-        "pe_ratio uses 2025-12-31, the newest fully reported period with diluted EPS"
-        in n
-        for n in out["notes"]
-    )
 
 
 @pytest.fixture
@@ -152,7 +151,7 @@ def early_eps(fake_yahoo):
     return fake_yahoo.add(
         "EARLY",
         fast_info={"lastPrice": 109.57, "currency": "USD"},
-        info={"longName": "Early Co", "financialCurrency": "USD"},
+        info={"longName": "Early Co", "financialCurrency": "USD", "trailingEps": 2.21},
         statements={
             "financials": make_statement(
                 income, ["2026-09-30", "2025-09-30", "2024-09-30"]
@@ -162,20 +161,19 @@ def early_eps(fake_yahoo):
 
 
 @pytest.mark.anyio
-async def test_pe_ignores_early_eps_column(early_eps):
+async def test_partly_reported_period_kept_for_pe_is_explained(early_eps):
     out = await call(
         "tearsheet_get_fundamentals",
         {"ticker": "EARLY", "metrics": ["pe_ratio", "net_margin"]},
     )
-    by_end = {p["period_end"]: p["metrics"] for p in out["periods"]}
-    assert by_end["2025-09-30"]["pe_ratio"] == pytest.approx(109.57 / 1.63, abs=1e-4)
-    assert out["as_of_price"]["applies_to"]["pe_ratio"] == "2025-09-30"
-    # With P/E moved to FY2025, FY2026 has no values: dropped, with one line saying so.
-    assert "2026-09-30" not in by_end
-    assert [n for n in out["notes"] if "2026-09-30" in n] == [
-        "2026-09-30 left out: only partly reported so far, and none of the requested "
-        "metrics has a value yet."
-    ]
+    newest = out["periods"][0]
+    assert newest["period_end"] == "2026-09-30"
+    assert newest["metrics"]["net_margin"] is None
+    assert newest["metrics"]["pe_ratio"] == pytest.approx(109.57 / 2.21, abs=1e-4)
+    assert any(
+        n.startswith("2026-09-30: the income statement is only partly reported")
+        for n in out["notes"]
+    )
 
 
 @pytest.mark.anyio

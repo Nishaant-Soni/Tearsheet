@@ -193,8 +193,8 @@ METRIC_FIELDS: dict[str, tuple[str, ...]] = {
     "roe": ("net_income", "stockholders_equity"),
     "roa": ("net_income", "total_assets"),
     "book_value_per_share": ("stockholders_equity", "shares_outstanding"),
-    "pe_ratio": ("diluted_eps",),
-    "pb_ratio": ("stockholders_equity", "shares_outstanding"),
+    "pe_ratio": (),  # price and trailing EPS, no statement
+    "pb_ratio": ("stockholders_equity",),
     "dividend_yield": (),
 }
 
@@ -227,21 +227,60 @@ ALL_METRICS = tuple(STATEMENT_METRICS) + MARKET_METRICS
 # ------------------------------------------------- market-based (latest only)
 
 
-def pe_ratio(price: float | None, diluted_eps: float | None) -> Ratio:
-    inputs = {"price": price, "diluted_eps": diluted_eps}
-    if diluted_eps is not None and diluted_eps <= 0:
-        return Ratio(None, inputs, ["pe_ratio: undefined because diluted EPS <= 0."])
-    return Ratio(_div(price, diluted_eps), inputs)
+# Yahoo quotes these listings in hundredths of the currency but reports their EPS in
+# whole units: BP.L trades at 561.7 pence with EPS of 0.42 pounds.
+MINOR_UNITS = {"GBp": "GBP", "ZAc": "ZAR", "ILA": "ILS"}
 
 
-def pb_ratio(price: float | None, f: Fields) -> Ratio:
-    bvps = book_value_per_share(f)
-    inputs = {"price": price, **bvps.inputs, "book_value_per_share": bvps.value}
-    if bvps.value is not None and bvps.value <= 0:
-        return Ratio(
-            None, inputs, ["pb_ratio: undefined because book value per share <= 0."]
-        )
-    return Ratio(_div(price, bvps.value), inputs)
+def pe_ratio(
+    price: float | None, trailing_eps: float | None, price_currency: str | None = None
+) -> Ratio:
+    """Price / trailing-twelve-month EPS, both per listed share."""
+    inputs = {"price": price, "trailing_eps": trailing_eps}
+    if trailing_eps is not None and trailing_eps <= 0:
+        return Ratio(None, inputs, ["pe_ratio: undefined because trailing EPS <= 0."])
+    notes = []
+    if price is not None and trailing_eps is not None:
+        notes.append("pe_ratio uses trailing-twelve-month EPS per listed share.")
+        if major := MINOR_UNITS.get(price_currency or ""):
+            price = price / 100
+            notes.append(
+                f"pe_ratio: price converted from {price_currency} to {major} (1/100) "
+                "to match EPS."
+            )
+    return Ratio(_div(price, trailing_eps), inputs, notes)
+
+
+def pb_ratio(market_cap: float | None, f: Fields) -> Ratio:
+    """Market cap / equity. Price / book value per share would mix share types: the
+    price is per listed share, but statements count ordinary shares, which differ for
+    ADRs (BP: 6 per ADR) and share classes (BRK-B: 1,500 per Class A share)."""
+    inputs = {"market_cap": market_cap, **_pick(f, "stockholders_equity")}
+    equity = inputs["stockholders_equity"]
+    if equity is not None and equity <= 0:
+        text = "pb_ratio: undefined because stockholders' equity is zero or negative."
+        return Ratio(None, inputs, [text], {text: equity})
+    return Ratio(_div(market_cap, equity), inputs)
+
+
+# Statement and listed share counts further apart than this are different share types,
+# not buybacks or issuance since the balance sheet date.
+SHARE_TYPE_FACTOR = 1.5
+
+
+def share_type_note(f: Fields, listed_shares: float | None) -> str | None:
+    """Why book_value_per_share cannot be compared with the price, if it cannot."""
+    shares = f.get("shares_outstanding")
+    if not shares or not listed_shares:
+        return None
+    if 1 / SHARE_TYPE_FACTOR < shares / listed_shares < SHARE_TYPE_FACTOR:
+        return None
+    return (
+        f"book_value_per_share is per share as counted in the statements "
+        f"({compact(shares)}), not per listed share ({compact(listed_shares)} "
+        "equivalent; e.g. an ADR or another share class), so do not compare it with "
+        "the price. pb_ratio is not affected."
+    )
 
 
 def dividend_yield(price: float | None, ttm_dividends: float | None) -> Ratio:
@@ -257,9 +296,12 @@ CURRENCY_METRICS = {"ebitda", "free_cash_flow"}
 @dataclass(frozen=True)
 class MarketInputs:
     price: float | None
-    period: str  # "annual" or "quarterly", for the EPS used by pe_ratio
     ttm_dividends: float | None
     currency_mismatch: str | None  # message when quote and reporting currency differ
+    trailing_eps: float | None = None  # TTM, per listed share
+    price_currency: str | None = None
+    market_cap: float | None = None
+    listed_shares: float | None = None  # all classes, in listed-share equivalents
 
 
 @dataclass
@@ -310,40 +352,6 @@ def _newest(
     return (candidates[0], False) if candidates else (None, False)
 
 
-def pe_eps(
-    periods: list[tuple[str, Fields]],
-    period: str,
-    reported: Callable[[str], bool] = lambda end: True,
-) -> tuple[int | None, float | None, str | None]:
-    """(period index, EPS, note) for P/E: the newest annual diluted EPS, or TTM EPS from
-    4 consecutive quarters ending there. Prefers periods whose income statement is
-    fully reported (revenue and net income present), so an EPS figure Yahoo shows
-    before the rest of the year is filed is not used."""
-    first, full = _newest(periods, lambda f: f.get("diluted_eps") is not None, reported)
-    if first is None:
-        return None, None, None
-    caveat = (
-        None
-        if full
-        else f"pe_ratio uses {periods[first][0]}, whose income statement is only partly "
-        "reported; no fully reported period has diluted EPS."
-    )
-    if period == "annual":
-        return first, periods[first][1]["diluted_eps"], caveat
-    window = [f.get("diluted_eps") for _, f in periods[first : first + 4]]
-    if len(window) < 4 or any(e is None for e in window):
-        return (
-            first,
-            None,
-            (
-                "pe_ratio: fewer than 4 consecutive quarters of diluted EPS, cannot form "
-                "TTM EPS."
-            ),
-        )
-    ttm = f"pe_ratio uses trailing-twelve-month EPS (4 quarters ending {periods[first][0]})."
-    return first, sum(window), " ".join(n for n in (ttm, caveat) if n)
-
-
 def compute_fundamentals(
     periods: list[tuple[str, Fields]],
     metrics: list[str],
@@ -352,10 +360,10 @@ def compute_fundamentals(
 ) -> FundamentalsTable:
     """Evaluate `metrics` for every period.
 
-    Each market metric fills one period: pe_ratio the newest period with diluted EPS,
-    pb_ratio the newest with equity and a share count, dividend_yield the newest
-    period. Periods whose statement is only partly reported are skipped (an early EPS
-    figure, a balance sheet without total assets) unless nothing else has the inputs.
+    Each market metric fills one period: pb_ratio the newest with equity,
+    pe_ratio and dividend_yield (trailing twelve months) the newest period. A
+    balance sheet that is only partly reported is skipped unless nothing else has the
+    inputs.
     `fully_reported` maps period end -> statements that fully reported it; None
     treats every period as fully reported.
     """
@@ -375,41 +383,28 @@ def compute_fundamentals(
         return lambda end: statement in fully_reported.get(end, set())
 
     targets: dict[str, int] = {}
-    eps_value, eps_note = None, None
     if market is not None and periods:
-        pe_index, eps_value, eps_note = pe_eps(
-            periods, market.period, reported("income_statement")
-        )
         pb_index, pb_full = _newest(
             periods,
-            lambda f: (
-                f.get("stockholders_equity") is not None
-                and f.get("shares_outstanding") is not None
-            ),
+            lambda f: f.get("stockholders_equity") is not None,
             reported("balance_sheet"),
         )
         targets = {
-            "pe_ratio": pe_index if pe_index is not None else 0,
+            "pe_ratio": 0,
             "pb_ratio": pb_index if pb_index is not None else 0,
             "dividend_yield": 0,
         }
-        if pe_index and "pe_ratio" in metrics and eps_note is None:
-            note(
-                f"pe_ratio uses {periods[pe_index][0]}, the newest fully reported "
-                "period with diluted EPS.",
-                periods[pe_index][0],
-            )
         if pb_index is not None and "pb_ratio" in metrics:
             if not pb_full:
                 note(
                     f"pb_ratio uses {periods[pb_index][0]}, whose balance sheet is only "
-                    "partly reported; no fully reported period has equity and shares.",
+                    "partly reported; no fully reported period has equity.",
                     periods[pb_index][0],
                 )
             elif pb_index:
                 note(
                     f"pb_ratio uses {periods[pb_index][0]}, the newest fully reported "
-                    "period with stockholders' equity and shares outstanding.",
+                    "period with stockholders' equity.",
                     periods[pb_index][0],
                 )
 
@@ -422,29 +417,37 @@ def compute_fundamentals(
             elif market is None or targets.get(m) != i:
                 values[m] = None
                 continue
-            elif market.currency_mismatch and m in ("pe_ratio", "pb_ratio"):
+            elif market.currency_mismatch and m == "pb_ratio":
                 values[m] = None
                 note(market.currency_mismatch, period_end)
                 continue
             elif m == "pe_ratio":
-                r = pe_ratio(market.price, eps_value)
-                if eps_note:
-                    note(eps_note, period_end)
+                r = pe_ratio(market.price, market.trailing_eps, market.price_currency)
             elif m == "pb_ratio":
-                r = pb_ratio(market.price, f)
+                r = pb_ratio(market.market_cap, f)
             else:
                 r = dividend_yield(market.price, market.ttm_dividends)
             values[m] = r.value
             used.update(r.inputs)
+            if (
+                m == "book_value_per_share"
+                and market is not None
+                and i == targets["pb_ratio"]  # the newest balance sheet
+                and (text := share_type_note(f, market.listed_shares))
+            ):
+                note(text, period_end)
             for text in r.notes:
                 note(text, period_end)
             for text, value in r.note_values.items():
                 note_values.setdefault(text, {})[period_end] = value
             missing = [k for k, v in r.inputs.items() if v is None]
-            if r.value is None and not r.notes and missing:
-                note(
-                    f"{m}: null because {', '.join(missing)} not reported.", period_end
+            if r.value is None and not r.notes:
+                why = (
+                    f"{', '.join(missing)} not reported"
+                    if missing
+                    else "its denominator is zero"
                 )
+                note(f"{m}: null because {why}.", period_end)
         rows.append((period_end, values))
         inputs_used[period_end] = used
 

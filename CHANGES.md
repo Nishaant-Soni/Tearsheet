@@ -393,6 +393,30 @@ Deviations and additions:
   only partly reported so far, and none of the requested metrics has a value yet."`
   Older columns that have aged out of Yahoo's window still drop off silently.
 
+- **P/E is always trailing twelve months.** It is price / Yahoo's trailing EPS for both
+  `period` values, and sits on the newest period. In December 2026 Yahoo stopped
+  returning EPS and diluted share counts in statements, so P/E was null for every
+  ticker. This replaces the annual-EPS and four-quarter-sum rules described above.
+  - Trailing EPS is per listed share in the listing's currency, so P/E now works for
+    ADRs that report in another currency (TSM) and for share classes (BRK-B). The
+    currency check applies to P/B only.
+  - Prices quoted in hundredths (GBp, ZAc, ILA) are divided by 100 to match EPS.
+- **P/B is market cap / stockholders' equity.** Price / book value per share divided a
+  listed-share price by an ordinary-share figure, so ADRs and share classes were wrong
+  with no warning: BRK-B 0.0012 (now about 1.7), BP 12.6 (2.1), HSBC 6.8 (1.4), SHEL
+  3.2 (1.6). `book_value_per_share` still uses the statement share count; when price
+  data is loaded and the two counts differ by more than 1.5x, a note says so.
+- **A metric that is null everywhere always says why.** Notes were kept only for returned
+  periods, so asking for a single metric that came out null (P/E without EPS, P/B for
+  SBUX or TSM) gave no periods and no notes. A zero denominator is now noted too.
+- **Prices below 1 keep 6 significant digits** instead of 4 decimals, in quotes, history,
+  price-unit indicators (SMA, EMA, MACD, Bollinger Bands, ATR), backtest fills and
+  chart summaries. SHIB-USD showed 0.0. The day change is computed from unrounded
+  prices: JPYUSD=X showed 0% for a 0.39% move. Ratios, returns, volatility, RSI and
+  stochastic still use 4 decimals.
+  Yahoo's own daily bars for such coins are rounded to 6 decimals, so SHIB-USD history,
+  returns and indicators stay coarse; quotes are precise.
+
 ## Packaging
 
 - **Installable with `uvx`.** The project builds as a package (hatchling) with a
@@ -442,7 +466,7 @@ P4/P5 scenarios were re-run against commit `41f093a` to confirm the old behavior
 | Cache growth (A4) | expired entries and locks kept forever | `test_cache.py::test_expired_entries_are_swept_on_next_set`, `test_locks_do_not_outgrow_live_keys`, `test_max_entries_evicts_closest_to_expiry` |
 
 Tests run offline: yfinance is replaced by a fake and outbound sockets are refused.
-`uv run pytest -m live` runs four optional checks against Yahoo Finance.
+`uv run pytest -m live` runs the optional checks against Yahoo Finance.
 
 ## Evaluation
 

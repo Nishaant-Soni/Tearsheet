@@ -29,7 +29,7 @@ from tearsheet.models import (
     Title,
     resolve_range,
 )
-from tearsheet.serialize import RATIO_DP, fmt_date, num, summarize
+from tearsheet.serialize import RATIO_DP, fmt_date, num, price_text, summarize
 from tearsheet.server import PLOT_LOCAL_WRITE, mcp
 from tearsheet.tools.common import load_fundamentals
 from tearsheet.viz import charts, storage
@@ -105,7 +105,7 @@ async def plot_price_chart(
     )
     text = (
         f"{chart_type.capitalize()} chart of {ticker}, {s.first_date} to {s.last_date} "
-        f"({s.rows} bars). Last close {s.last_close}, period return "
+        f"({s.rows} bars). Last close {price_text(s.last_close)}, period return "
         f"{_pct(s.period_return)}. Saved to {path}."
     )
     return _respond(
@@ -326,7 +326,7 @@ async def plot_ma_crossover(
         f"{ticker} SMA {short_window}/{long_window} ({entry_mode}), {s.first_date} to "
         f"{s.last_date}. {len(buys)} buy signals ({', '.join(buys) or 'none'}), "
         f"{len(sells)} sell signals ({', '.join(sells) or 'none'}). Last close "
-        f"{s.last_close}.{notes} Saved to {path}."
+        f"{price_text(s.last_close)}.{notes} Saved to {path}."
     )
     return _respond(
         png,

@@ -1,6 +1,7 @@
 """Fetch-and-compute steps shared by more than one tool wrapper."""
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from functools import partial
@@ -27,15 +28,30 @@ class FundamentalsData:
     statement_notes: list[str]  # derived-field notes, "YYYY-MM-DD: ..." when dated
     partial: dict[str, str] = field(default_factory=dict)  # period end -> note
 
-    def notes_for(self, keep: set[str]) -> list[str]:
-        """Every note that concerns a period in `keep` (dropped periods stay silent)."""
+    def notes_for(self, keep: set[str], null_metrics: Sequence[str] = ()) -> list[str]:
+        """Every note that concerns a period in `keep` (dropped periods stay silent).
+
+        `null_metrics` have no value in any period. Their notes are given for every
+        period, kept or not, so a null result always says why.
+        """
         dated = [
             n
             for n in self.statement_notes
             if (m := _DATED_NOTE.match(n)) is None or m.group(1) in keep
         ]
         partial_notes = [note for end, note in self.partial.items() if end in keep]
-        return [*dated, *partial_notes, *self.table.notes_for(keep)]
+        null_prefixes = tuple(f"{m}{end}" for m in null_metrics for end in (":", " "))
+        every_period = {end for end, _ in self.table.periods}
+        return [
+            *dated,
+            *partial_notes,
+            *(n for n in self.table.notes_for(keep) if not n.startswith(null_prefixes)),
+            *(
+                n
+                for n in self.table.notes_for(every_period)
+                if n.startswith(null_prefixes)
+            ),
+        ]
 
 
 async def load_fundamentals(
@@ -63,17 +79,23 @@ async def load_fundamentals(
             partial(market.get_quote, ticker),
             partial(market.get_dividends, ticker, date.today() - timedelta(days=365)),
         )
+        trailing_eps = None
+        if "pe_ratio" in metrics:
+            trailing_eps = await fundamentals.get_trailing_eps(ticker)
         mismatch = None
         if currency and quote.currency and currency != quote.currency:
             mismatch = (
-                f"pe_ratio and pb_ratio: statements are in {currency} but the price "
-                f"is in {quote.currency}, so they are not computed."
+                f"pb_ratio: statements are in {currency} but the price is in "
+                f"{quote.currency}, so it is not computed."
             )
         inputs = MarketInputs(
             price=quote.last_price,
-            period=period,
             ttm_dividends=sum(d.value for d in dividends),
             currency_mismatch=mismatch,
+            trailing_eps=trailing_eps,
+            price_currency=quote.currency,
+            market_cap=quote.market_cap,
+            listed_shares=quote.shares_outstanding,
         )
         if not periods:
             periods = [(date.today().isoformat(), {})]
