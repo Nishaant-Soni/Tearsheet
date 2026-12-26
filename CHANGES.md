@@ -401,6 +401,9 @@ Deviations and additions:
     ADRs that report in another currency (TSM) and for share classes (BRK-B). The
     currency check applies to P/B only.
   - Prices quoted in hundredths (GBp, ZAc, ILA) are divided by 100 to match EPS.
+- **A metric that is null everywhere always says why.** Notes were kept only for returned
+  periods, so asking for a single metric that came out null (P/E without EPS, P/B for
+  SBUX or TSM) gave no periods and no notes. A zero denominator is now noted too.
 
 ## Packaging
 

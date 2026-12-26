@@ -413,10 +413,13 @@ def compute_fundamentals(
             for text, value in r.note_values.items():
                 note_values.setdefault(text, {})[period_end] = value
             missing = [k for k, v in r.inputs.items() if v is None]
-            if r.value is None and not r.notes and missing:
-                note(
-                    f"{m}: null because {', '.join(missing)} not reported.", period_end
+            if r.value is None and not r.notes:
+                why = (
+                    f"{', '.join(missing)} not reported"
+                    if missing
+                    else "its denominator is zero"
                 )
+                note(f"{m}: null because {why}.", period_end)
         rows.append((period_end, values))
         inputs_used[period_end] = used
 

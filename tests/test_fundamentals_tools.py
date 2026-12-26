@@ -112,3 +112,42 @@ async def test_no_statements_is_error(fake_yahoo):
     assert r.is_error and "no annual income statement" in r.content[0].text
     r = await call("tearsheet_get_fundamentals", {"ticker": "ZZZZ"})
     assert r.is_error and "No data found" in r.content[0].text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "metric, info, equity, expected",
+    [
+        ("pe_ratio", {"trailingEps": None}, 2000.0, "trailing_eps not reported"),
+        ("pe_ratio", {"trailingEps": -1.0}, 2000.0, "trailing EPS <= 0"),
+        ("pb_ratio", {"financialCurrency": "TWD"}, 2000.0, "statements are in TWD"),
+        ("pb_ratio", {}, -10.0, "undefined because"),
+        ("roe", {}, -10.0, "undefined because"),
+    ],
+)
+async def test_lone_null_metric_says_why(acme, metric, info, equity, expected):
+    acme.info.update(info)
+    acme.statements["balance_sheet"].loc["Stockholders Equity"] = equity
+    r = await call(
+        "tearsheet_get_fundamentals", {"ticker": "ACME", "metrics": [metric]}
+    )
+    out = r.structured_content
+    assert out["periods"] == []
+    assert len(out["notes"]) == 1 and out["notes"][0].startswith(metric)
+    assert expected in out["notes"][0]
+
+
+@pytest.mark.anyio
+async def test_null_metric_on_a_dropped_period_says_why(acme):
+    # The newest balance sheet has no matching income column, so its period is
+    # dropped, but it is where pb_ratio would have gone.
+    acme.info["financialCurrency"] = "TWD"
+    income = acme.statements["financials"]
+    acme.statements["financials"] = income.iloc[:, 1:]
+    r = await call(
+        "tearsheet_get_fundamentals",
+        {"ticker": "ACME", "metrics": ["net_margin", "pb_ratio"]},
+    )
+    out = r.structured_content
+    assert [p["period_end"] for p in out["periods"]] == ["2024-06-30"]
+    assert any(n.startswith("pb_ratio: statements are in TWD") for n in out["notes"])

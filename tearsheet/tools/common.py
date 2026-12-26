@@ -1,6 +1,7 @@
 """Fetch-and-compute steps shared by more than one tool wrapper."""
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from functools import partial
@@ -27,15 +28,30 @@ class FundamentalsData:
     statement_notes: list[str]  # derived-field notes, "YYYY-MM-DD: ..." when dated
     partial: dict[str, str] = field(default_factory=dict)  # period end -> note
 
-    def notes_for(self, keep: set[str]) -> list[str]:
-        """Every note that concerns a period in `keep` (dropped periods stay silent)."""
+    def notes_for(self, keep: set[str], null_metrics: Sequence[str] = ()) -> list[str]:
+        """Every note that concerns a period in `keep` (dropped periods stay silent).
+
+        `null_metrics` have no value in any period. Their notes are given for every
+        period, kept or not, so a null result always says why.
+        """
         dated = [
             n
             for n in self.statement_notes
             if (m := _DATED_NOTE.match(n)) is None or m.group(1) in keep
         ]
         partial_notes = [note for end, note in self.partial.items() if end in keep]
-        return [*dated, *partial_notes, *self.table.notes_for(keep)]
+        null_prefixes = tuple(f"{m}{end}" for m in null_metrics for end in (":", " "))
+        every_period = {end for end, _ in self.table.periods}
+        return [
+            *dated,
+            *partial_notes,
+            *(n for n in self.table.notes_for(keep) if not n.startswith(null_prefixes)),
+            *(
+                n
+                for n in self.table.notes_for(every_period)
+                if n.startswith(null_prefixes)
+            ),
+        ]
 
 
 async def load_fundamentals(

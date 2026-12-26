@@ -308,9 +308,8 @@ async def get_fundamentals(
 
     Example: {"ticker": "AAPL", "metrics": ["gross_margin", "debt_to_equity"]}
     """
-    data = await load_fundamentals(
-        ticker, period, list(dict.fromkeys(metrics or ALL_METRICS))
-    )
+    requested = list(dict.fromkeys(metrics or ALL_METRICS))
+    data = await load_fundamentals(ticker, period, requested)
     table = data.table
     rows = [
         FundamentalsPeriod(
@@ -324,6 +323,9 @@ async def get_fundamentals(
         if any(v is not None for v in values.values())
     ]
     kept = {r.period_end for r in rows}
+    null_metrics = [
+        m for m in requested if all(values[m] is None for _, values in table.periods)
+    ]
     # A partly reported period newer than everything returned would otherwise vanish
     # silently ("where is FY2026?"); aged-out older columns are expected to drop off.
     left_out = [
@@ -343,5 +345,5 @@ async def get_fundamentals(
             for end, used in table.inputs_used.items()
             if end in kept
         },
-        notes=[*left_out, *data.notes_for(kept)],
+        notes=[*left_out, *data.notes_for(kept, null_metrics)],
     )

@@ -127,6 +127,12 @@ def test_null_metric_gets_missing_input_note():
     assert t.notes == ["gross_margin: null because cost_of_revenue not reported."]
 
 
+def test_zero_denominator_gets_a_note():
+    f = {"net_income": 1.0, "revenue": 0.0}
+    t = r.compute_fundamentals([("2025", f)], ["net_margin"], None)
+    assert t.notes == ["net_margin: null because its denominator is zero."]
+
+
 @pytest.mark.parametrize("name", r.ALL_METRICS)
 def test_every_metric_handles_empty_fields(name):
     t = r.compute_fundamentals(
