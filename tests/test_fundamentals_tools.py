@@ -173,3 +173,17 @@ async def test_pb_and_book_value_when_listed_share_is_not_an_ordinary_share(acme
 async def test_no_share_type_note_for_ordinary_listings(acme):
     r = await call("tearsheet_get_fundamentals", {"ticker": "ACME"})
     assert not any("listed share (" in n for n in r.structured_content["notes"])
+
+
+@pytest.mark.anyio
+async def test_pe_uses_unrounded_eps_for_penny_stocks(acme):
+    # At 4 decimals this EPS would be 0.0, and P/E "undefined because EPS <= 0".
+    acme.fast_info["lastPrice"] = 0.0005
+    acme.info["trailingEps"] = 0.00004
+    r = await call(
+        "tearsheet_get_fundamentals", {"ticker": "ACME", "metrics": ["pe_ratio"]}
+    )
+    out = r.structured_content
+    (period,) = out["periods"]
+    assert period["metrics"]["pe_ratio"] == 12.5
+    assert out["inputs_used"][period["period_end"]]["trailing_eps"] == 0.00004

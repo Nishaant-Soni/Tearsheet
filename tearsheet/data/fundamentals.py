@@ -14,7 +14,13 @@ import pandas as pd
 import yfinance as yf
 
 from tearsheet.data.cache import STATEMENT_TTL, TTLCache
-from tearsheet.data.market import gather, raise_not_found, run_yf, ticker_exists
+from tearsheet.data.market import (
+    RAW_DP,
+    gather,
+    raise_not_found,
+    run_yf,
+    ticker_exists,
+)
 from tearsheet.errors import invalid_input
 from tearsheet.serialize import num
 
@@ -360,7 +366,7 @@ async def _company_facts(ticker: str) -> dict:
         info = await run_yf(ticker, lambda: yf.Ticker(ticker).info or {})
         return {
             "currency": info.get("financialCurrency") or info.get("currency"),
-            "trailing_eps": num(info.get("trailingEps")),
+            "trailing_eps": num(info.get("trailingEps"), RAW_DP),
         }
 
     return await _facts_cache.get_or_load(("facts", ticker), STATEMENT_TTL, load)
