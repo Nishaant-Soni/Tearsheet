@@ -28,7 +28,7 @@ def part(fake_yahoo):
     }
     return fake_yahoo.add(
         "PART",
-        fast_info={"lastPrice": 40.0, "currency": "USD"},
+        fast_info={"lastPrice": 40.0, "currency": "USD", "marketCap": 4000.0},
         info={
             "longName": "Partial Co",
             "financialCurrency": "USD",

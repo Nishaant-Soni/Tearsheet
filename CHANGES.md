@@ -401,6 +401,11 @@ Deviations and additions:
     ADRs that report in another currency (TSM) and for share classes (BRK-B). The
     currency check applies to P/B only.
   - Prices quoted in hundredths (GBp, ZAc, ILA) are divided by 100 to match EPS.
+- **P/B is market cap / stockholders' equity.** Price / book value per share divided a
+  listed-share price by an ordinary-share figure, so ADRs and share classes were wrong
+  with no warning: BRK-B 0.0012 (now about 1.7), BP 12.6 (2.1), HSBC 6.8 (1.4), SHEL
+  3.2 (1.6). `book_value_per_share` still uses the statement share count; when price
+  data is loaded and the two counts differ by more than 1.5x, a note says so.
 - **A metric that is null everywhere always says why.** Notes were kept only for returned
   periods, so asking for a single metric that came out null (P/E without EPS, P/B for
   SBUX or TSM) gave no periods and no notes. A zero denominator is now noted too.

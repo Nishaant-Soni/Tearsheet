@@ -85,3 +85,15 @@ async def test_pe_ratio_is_reported_and_plausible(ticker):
     )
     assert r["periods"], r["notes"]
     assert 2 < r["periods"][0]["metrics"]["pe_ratio"] < 200
+
+
+@pytest.mark.parametrize("ticker", ["AAPL", "BRK-B", "BP", "HSBC"])
+async def test_pb_ratio_is_plausible_for_adrs_and_share_classes(ticker):
+    r = await call(
+        "tearsheet_get_fundamentals", {"ticker": ticker, "metrics": ["pb_ratio"]}
+    )
+    pb = r["periods"][0]["metrics"]["pb_ratio"]
+    q = await call("tearsheet_get_quote", {"ticker": ticker})
+    equity = next(iter(r["inputs_used"].values()))["stockholders_equity"]
+    assert pb == pytest.approx(q["market_cap"] / equity, rel=0.05)
+    assert 0.3 < pb < (100 if ticker == "AAPL" else 5)

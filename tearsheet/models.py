@@ -311,7 +311,7 @@ class AsOfPrice(BaseModel):
     applies_to: dict[str, str] = Field(
         default_factory=dict,
         description="Market-based ratio -> the single period it is computed for: "
-        "pb_ratio the newest with equity and shares; pe_ratio and dividend_yield, which "
+        "pb_ratio the newest with equity; pe_ratio and dividend_yield, which "
         "are trailing twelve months, the newest period.",
     )
 

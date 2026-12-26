@@ -45,7 +45,7 @@ async def test_fundamentals_annual_values(acme):
     assert latest["free_cash_flow"] == 400.0  # 500 - |-100|
     assert latest["gross_margin"] == 0.6
     assert latest["pe_ratio"] == 20.0  # 40 / 2.0
-    assert latest["pb_ratio"] == 2.0  # 40 / (2000 / 100)
+    assert latest["pb_ratio"] == 2.0  # 4000 / 2000
     assert out["periods"][1]["metrics"]["pe_ratio"] is None
     assert out["as_of_price"]["applies_to_period_end"] == "2025-06-30"
     assert out["inputs_used"]["2025-06-30"]["total_debt"] == 800.0
@@ -151,3 +151,25 @@ async def test_null_metric_on_a_dropped_period_says_why(acme):
     out = r.structured_content
     assert [p["period_end"] for p in out["periods"]] == ["2024-06-30"]
     assert any(n.startswith("pb_ratio: statements are in TWD") for n in out["notes"])
+
+
+@pytest.mark.anyio
+async def test_pb_and_book_value_when_listed_share_is_not_an_ordinary_share(acme):
+    # One ADR = 5 ordinary shares: 20 ADRs at 200 is the same 4000 market cap.
+    acme.fast_info.update({"lastPrice": 200.0, "shares": 20.0})
+    r = await call(
+        "tearsheet_get_fundamentals",
+        {"ticker": "ACME", "metrics": ["pb_ratio", "book_value_per_share"]},
+    )
+    out = r.structured_content
+    assert out["periods"][0]["metrics"] == {
+        "pb_ratio": 2.0,
+        "book_value_per_share": 20.0,
+    }
+    assert any("not per listed share" in n for n in out["notes"])
+
+
+@pytest.mark.anyio
+async def test_no_share_type_note_for_ordinary_listings(acme):
+    r = await call("tearsheet_get_fundamentals", {"ticker": "ACME"})
+    assert not any("listed share (" in n for n in r.structured_content["notes"])

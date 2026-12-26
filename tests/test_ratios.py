@@ -57,7 +57,7 @@ def test_pe_converts_prices_quoted_in_hundredths(currency):
 
 
 def test_pb_none_for_negative_book_value():
-    out = r.pb_ratio(40.0, {"stockholders_equity": -10.0, "shares_outstanding": 5.0})
+    out = r.pb_ratio(40.0, {"stockholders_equity": -10.0})
     assert out.value is None and out.notes
 
 
@@ -89,7 +89,13 @@ def test_dividend_yield():
 
 
 def _market(**kw):
-    base = dict(price=40.0, ttm_dividends=1.0, currency_mismatch=None, trailing_eps=2.0)
+    base = dict(
+        price=40.0,
+        ttm_dividends=1.0,
+        currency_mismatch=None,
+        trailing_eps=2.0,
+        market_cap=4000.0,
+    )
     return r.MarketInputs(**{**base, **kw})
 
 
@@ -136,7 +142,7 @@ def test_zero_denominator_gets_a_note():
 @pytest.mark.parametrize("name", r.ALL_METRICS)
 def test_every_metric_handles_empty_fields(name):
     t = r.compute_fundamentals(
-        [("2025", {})], [name], _market(price=None, trailing_eps=None)
+        [("2025", {})], [name], _market(price=None, trailing_eps=None, market_cap=None)
     )
     assert t.periods[0][1][name] is None
 

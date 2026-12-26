@@ -194,7 +194,7 @@ METRIC_FIELDS: dict[str, tuple[str, ...]] = {
     "roa": ("net_income", "total_assets"),
     "book_value_per_share": ("stockholders_equity", "shares_outstanding"),
     "pe_ratio": (),  # price and trailing EPS, no statement
-    "pb_ratio": ("stockholders_equity", "shares_outstanding"),
+    "pb_ratio": ("stockholders_equity",),
     "dividend_yield": (),
 }
 
@@ -251,14 +251,36 @@ def pe_ratio(
     return Ratio(_div(price, trailing_eps), inputs, notes)
 
 
-def pb_ratio(price: float | None, f: Fields) -> Ratio:
-    bvps = book_value_per_share(f)
-    inputs = {"price": price, **bvps.inputs, "book_value_per_share": bvps.value}
-    if bvps.value is not None and bvps.value <= 0:
-        return Ratio(
-            None, inputs, ["pb_ratio: undefined because book value per share <= 0."]
-        )
-    return Ratio(_div(price, bvps.value), inputs)
+def pb_ratio(market_cap: float | None, f: Fields) -> Ratio:
+    """Market cap / equity. Price / book value per share would mix share types: the
+    price is per listed share, but statements count ordinary shares, which differ for
+    ADRs (BP: 6 per ADR) and share classes (BRK-B: 1,500 per Class A share)."""
+    inputs = {"market_cap": market_cap, **_pick(f, "stockholders_equity")}
+    equity = inputs["stockholders_equity"]
+    if equity is not None and equity <= 0:
+        text = "pb_ratio: undefined because stockholders' equity is zero or negative."
+        return Ratio(None, inputs, [text], {text: equity})
+    return Ratio(_div(market_cap, equity), inputs)
+
+
+# Statement and listed share counts further apart than this are different share types,
+# not buybacks or issuance since the balance sheet date.
+SHARE_TYPE_FACTOR = 1.5
+
+
+def share_type_note(f: Fields, listed_shares: float | None) -> str | None:
+    """Why book_value_per_share cannot be compared with the price, if it cannot."""
+    shares = f.get("shares_outstanding")
+    if not shares or not listed_shares:
+        return None
+    if 1 / SHARE_TYPE_FACTOR < shares / listed_shares < SHARE_TYPE_FACTOR:
+        return None
+    return (
+        f"book_value_per_share is per share as counted in the statements "
+        f"({compact(shares)}), not per listed share ({compact(listed_shares)} "
+        "equivalent; e.g. an ADR or another share class), so do not compare it with "
+        "the price. pb_ratio is not affected."
+    )
 
 
 def dividend_yield(price: float | None, ttm_dividends: float | None) -> Ratio:
@@ -278,6 +300,8 @@ class MarketInputs:
     currency_mismatch: str | None  # message when quote and reporting currency differ
     trailing_eps: float | None = None  # TTM, per listed share
     price_currency: str | None = None
+    market_cap: float | None = None
+    listed_shares: float | None = None  # all classes, in listed-share equivalents
 
 
 @dataclass
@@ -336,8 +360,8 @@ def compute_fundamentals(
 ) -> FundamentalsTable:
     """Evaluate `metrics` for every period.
 
-    Each market metric fills one period: pb_ratio the newest with equity and a share
-    count, pe_ratio and dividend_yield (trailing twelve months) the newest period. A
+    Each market metric fills one period: pb_ratio the newest with equity,
+    pe_ratio and dividend_yield (trailing twelve months) the newest period. A
     balance sheet that is only partly reported is skipped unless nothing else has the
     inputs.
     `fully_reported` maps period end -> statements that fully reported it; None
@@ -362,10 +386,7 @@ def compute_fundamentals(
     if market is not None and periods:
         pb_index, pb_full = _newest(
             periods,
-            lambda f: (
-                f.get("stockholders_equity") is not None
-                and f.get("shares_outstanding") is not None
-            ),
+            lambda f: f.get("stockholders_equity") is not None,
             reported("balance_sheet"),
         )
         targets = {
@@ -377,13 +398,13 @@ def compute_fundamentals(
             if not pb_full:
                 note(
                     f"pb_ratio uses {periods[pb_index][0]}, whose balance sheet is only "
-                    "partly reported; no fully reported period has equity and shares.",
+                    "partly reported; no fully reported period has equity.",
                     periods[pb_index][0],
                 )
             elif pb_index:
                 note(
                     f"pb_ratio uses {periods[pb_index][0]}, the newest fully reported "
-                    "period with stockholders' equity and shares outstanding.",
+                    "period with stockholders' equity.",
                     periods[pb_index][0],
                 )
 
@@ -403,11 +424,18 @@ def compute_fundamentals(
             elif m == "pe_ratio":
                 r = pe_ratio(market.price, market.trailing_eps, market.price_currency)
             elif m == "pb_ratio":
-                r = pb_ratio(market.price, f)
+                r = pb_ratio(market.market_cap, f)
             else:
                 r = dividend_yield(market.price, market.ttm_dividends)
             values[m] = r.value
             used.update(r.inputs)
+            if (
+                m == "book_value_per_share"
+                and market is not None
+                and i == targets["pb_ratio"]  # the newest balance sheet
+                and (text := share_type_note(f, market.listed_shares))
+            ):
+                note(text, period_end)
             for text in r.notes:
                 note(text, period_end)
             for text, value in r.note_values.items():

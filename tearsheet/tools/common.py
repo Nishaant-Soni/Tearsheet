@@ -94,6 +94,8 @@ async def load_fundamentals(
             currency_mismatch=mismatch,
             trailing_eps=trailing_eps,
             price_currency=quote.currency,
+            market_cap=quote.market_cap,
+            listed_shares=quote.shares_outstanding,
         )
         if not periods:
             periods = [(date.today().isoformat(), {})]
