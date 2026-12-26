@@ -243,7 +243,7 @@ BACKTEST_RULES = (
     "buy at the next day's open after the short average closes above the long one "
     "(having been at or below it the day before), sell at the next day's open after "
     f"the reverse, 5 basis points of cost per trade, long only. {PRIOR_DAYS} Use prices "
-    "adjusted for splits but not dividends."
+    "adjusted for splits but not dividends"
 )
 QUESTIONS = [
     Question(
@@ -265,7 +265,7 @@ QUESTIONS = [
     ),
     Question(
         "Someone traded a 50/200-day simple moving average crossover from 2020-01-01 to "
-        f"2024-12-31: {BACKTEST_RULES} On which of AMZN, TSLA, NFLX and AMD would they "
+        f"2024-12-31: {BACKTEST_RULES}. On which of AMZN, TSLA, NFLX and AMD would they "
         "have earned the highest total return, and what was it? Answer in the form "
         "TICKER:PERCENT rounded to the nearest integer, without the % sign, e.g. ABC:123.",
         "tearsheet_backtest_ma_crossover x4",

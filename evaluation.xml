@@ -17,7 +17,7 @@
   </qa_pair>
   <!-- Q4. Expected tools: tearsheet_backtest_ma_crossover x5. -->
   <qa_pair>
-    <question>For a 20/100-day simple moving average crossover strategy from 2021-01-01 to 2025-12-31 (buy at the next day's open after the short average closes above the long one (having been at or below it the day before), sell at the next day's open after the reverse, 5 basis points of cost per trade, long only. Compute the averages with prior trading days, so they are defined from the first day of the range. Use prices adjusted for splits but not dividends.), which of AMZN, TSLA, NFLX, AMD and BRK-B had the smallest maximum drawdown, measured on daily closes, and how large was it? Answer in the form TICKER:PERCENT as a positive number rounded to 1 decimal, without the % sign, e.g. ABC:12.3.</question>
+    <question>For a 20/100-day simple moving average crossover strategy from 2021-01-01 to 2025-12-31 (buy at the next day's open after the short average closes above the long one (having been at or below it the day before), sell at the next day's open after the reverse, 5 basis points of cost per trade, long only. Compute the averages with prior trading days, so they are defined from the first day of the range. Use prices adjusted for splits but not dividends), which of AMZN, TSLA, NFLX, AMD and BRK-B had the smallest maximum drawdown, measured on daily closes, and how large was it? Answer in the form TICKER:PERCENT as a positive number rounded to 1 decimal, without the % sign, e.g. ABC:12.3.</question>
     <answer>BRK-B:14.3</answer>
   </qa_pair>
   <!-- Q5. Expected tools: tearsheet_calculate_indicator x5. -->
