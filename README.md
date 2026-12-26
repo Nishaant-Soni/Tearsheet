@@ -167,7 +167,7 @@ tests/                      offline tests and optional live tests
 evaluation.xml, evals/      evaluation questions and their independent answers (evals/v1: the first set and its results)
 ```
 
-See [CHANGES.md](CHANGES.md) for the mapping from the old tool names, behavior changes and fixed calculation bugs, and [evals/v1/EVAL_RESULTS.md](evals/v1/EVAL_RESULTS.md) for the results of the first evaluation.
+See [CHANGES.md](CHANGES.md) for the mapping from the old tool names, behavior changes and fixed calculation bugs, and [evals/EVAL_RESULTS.md](evals/EVAL_RESULTS.md) for the evaluation results.
 
 ## License
 [MIT](LICENSE)

@@ -114,3 +114,14 @@ async def test_pb_ratio_for_prices_quoted_in_hundredths(ticker):
     )
     assert r["periods"], r["notes"]
     assert 0.2 < r["periods"][0]["metrics"]["pb_ratio"] < 20
+
+
+async def test_revenue_matches_the_company_filing():
+    # From Meta's 2024 annual report, not from Yahoo: the eval answers share Yahoo's
+    # rows with the server, so they cannot catch a wrong row.
+    r = await call(
+        "tearsheet_get_financial_statement",
+        {"ticker": "META", "statement": "income_statement"},
+    )
+    by_end = {p["period_end"]: p["fields"]["revenue"] for p in r["fiscal_periods"]}
+    assert by_end["2024-12-31"] == 164_501_000_000

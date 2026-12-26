@@ -26,7 +26,7 @@ from tearsheet.serialize import num
 
 LABELS: dict[str, dict[str, list[str]]] = {
     "income_statement": {
-        "revenue": ["Total Revenue", "Operating Revenue"],
+        "revenue": ["Total Revenue", "Operating Revenue"],  # see _revenue
         "cost_of_revenue": ["Cost Of Revenue", "Reconciled Cost Of Revenue"],
         "gross_profit": ["Gross Profit"],
         "operating_income": ["Operating Income", "Total Operating Income As Reported"],
@@ -132,22 +132,38 @@ def _first(
 
 
 REVENUE_NOTE = "revenue: "  # prefix, so callers can drop it when revenue is not used
+# How revenue was found when Yahoo has no Total Revenue row -> note text.
+REVENUE_FALLBACKS = {
+    "derived": "derived as gross profit plus cost of revenue, because Yahoo does not "
+    "report Total Revenue.",
+    "operating": "Yahoo does not report Total Revenue, so Operating Revenue is used. It "
+    "can differ from the total, e.g. for banks and insurers.",
+}
 
 
-def _revenue_note(df: pd.DataFrame, labels: list[str], ends: dict) -> str | None:
-    """Note for periods whose revenue is not Yahoo's Total Revenue.
+def _revenue(df: pd.DataFrame, labels: list[str], col) -> tuple[float | None, str]:
+    """(revenue, source): Total Revenue, else gross profit + cost of revenue, else
+    Operating Revenue, which leaves out part of the total for some companies (META)."""
+    if (total := _first(df, ["Total Revenue"], labels, col)) is not None:
+        return total, "total"
+    gross = _first(df, ["Gross Profit"], labels, col)
+    cost = _first(df, ["Cost Of Revenue"], labels, col)
+    if gross is not None and cost is not None:
+        return num(gross + cost), "derived"
+    return _first(df, ["Operating Revenue"], labels, col), "operating"
 
-    `ends` maps column -> period end, for periods that have a revenue value.
-    """
-    total = LABELS["income_statement"]["revenue"][:1]
-    other = [end for col, end in ends.items() if _first(df, total, labels, col) is None]
-    if not other:
-        return None
-    where = "" if len(other) == len(ends) else f" (periods: {', '.join(other)})"
-    return (
-        f"{REVENUE_NOTE}Yahoo does not report Total Revenue, so Operating Revenue is "
-        f"used. The two usually match but can differ for banks and insurers.{where}"
-    )
+
+def _revenue_notes(sources: dict[str, str]) -> list[str]:
+    """One note per fallback used. `sources` maps period end -> revenue source."""
+    notes = []
+    for source, text in REVENUE_FALLBACKS.items():
+        ends = [end for end, used in sources.items() if used == source]
+        if ends:
+            where = (
+                "" if len(ends) == len(sources) else f" (periods: {', '.join(ends)})"
+            )
+            notes.append(f"{REVENUE_NOTE}{text}{where}")
+    return notes
 
 
 def _shares_outstanding(
@@ -199,11 +215,16 @@ def normalize_statement(
     cols = sorted(df.columns, key=pd.Timestamp, reverse=True)
     periods: list[FiscalPeriodFields] = []
     notes: list[str] = []
+    revenue_sources: dict[str, str] = {}  # period end -> how revenue was found
     for col in cols:
         values: dict[str, float | None] = {}
         for name, candidates in mapping.items():
             values[name] = _first(df, candidates, labels, col)
         end = pd.Timestamp(col).strftime("%Y-%m-%d")
+        if statement == "income_statement":
+            values["revenue"], source = _revenue(df, labels, col)
+            if values["revenue"] is not None:
+                revenue_sources[end] = source
         if (
             statement == "balance_sheet"
             and values["total_liabilities"] is None
@@ -227,16 +248,7 @@ def normalize_statement(
         if any(v is not None for v in values.values()):
             periods.append(FiscalPeriodFields(end, values))
 
-    if statement == "income_statement":
-        ends = {
-            c: end
-            for c in cols
-            if (end := pd.Timestamp(c).strftime("%Y-%m-%d"))
-            and _first(df, mapping["revenue"], labels, c) is not None
-        }
-        if note := _revenue_note(df, labels, ends):
-            notes.append(note)
-
+    notes.extend(_revenue_notes(revenue_sources))
     missing = [name for name in mapping if all(p.fields[name] is None for p in periods)]
     partial = {
         p.period_end: [k for k, v in p.fields.items() if v is not None]

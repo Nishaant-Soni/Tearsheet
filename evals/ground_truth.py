@@ -77,7 +77,10 @@ def value(ticker: str, statement: str, year: int, *labels: str) -> float:
 
 
 def revenue(ticker: str, year: int) -> float:
-    return value(ticker, "financials", year, "Total Revenue", "Operating Revenue")
+    """Total revenue. Yahoo stopped returning it in December 2026, and its Operating
+    Revenue is too low for META, so add up gross profit and cost of revenue."""
+    gross = value(ticker, "financials", year, "Gross Profit")
+    return gross + value(ticker, "financials", year, "Cost Of Revenue")
 
 
 def crosses(close: pd.Series, short: int, long: int) -> tuple[pd.Series, pd.Series]:
