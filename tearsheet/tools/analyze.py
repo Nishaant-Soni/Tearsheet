@@ -39,7 +39,7 @@ from tearsheet.models import (
     Window,
     resolve_range,
 )
-from tearsheet.serialize import RATIO_DP, frame_rows, num, series_summary
+from tearsheet.serialize import RATIO_DP, frame_rows, num, price, series_summary
 from tearsheet.server import PURE_COMPUTE, READ_ONLY_REMOTE, mcp
 from tearsheet.tools.common import load_fundamentals
 
@@ -114,10 +114,14 @@ async def calculate_indicator(
             f"Only {len(hist.df)} bars available including warm-up, too few for these "
             "parameters; every value is null. Use an earlier start_date."
         )
+    in_price_units = indicator in indicators.PRICE_UNIT_INDICATORS
     rows, truncated = None, False
     if response_format == "rows":
         rows, truncated = frame_rows(
-            out.assign(close=df["close"])[["close", *out.columns]], max_rows, intraday
+            out.assign(close=df["close"])[["close", *out.columns]],
+            max_rows,
+            intraday,
+            {"close", *(out.columns if in_price_units else ())},
         )
     return IndicatorResult(
         ticker=ticker,
@@ -126,8 +130,10 @@ async def calculate_indicator(
         start_date=str(rng.start),
         end_date=str(rng.end),
         params=params,
-        last_close=num(df["close"].iloc[-1]),
-        summary={c: series_summary(out[c], intraday) for c in out.columns},
+        last_close=price(df["close"].iloc[-1]),
+        summary={
+            c: series_summary(out[c], intraday, in_price_units) for c in out.columns
+        },
         response_format=response_format,
         rows=rows,
         truncated=truncated,
@@ -262,10 +268,10 @@ async def backtest_ma_crossover(
             BacktestTrade(
                 signal_date=_day(t.signal_date),
                 entry_date=_day(t.entry_date),
-                entry_price=num(t.entry_price),
+                entry_price=price(t.entry_price),
                 exit_signal_date=_day(t.exit_signal_date),
                 exit_date=_day(t.exit_date),
-                exit_price=num(t.exit_price),
+                exit_price=price(t.exit_price),
                 return_=num(t.ret, RATIO_DP),
                 open_at_end=t.open_at_end,
             )
@@ -341,7 +347,7 @@ async def get_fundamentals(
         as_of_price=data.as_of,
         periods=rows,
         inputs_used={
-            end: {k: num(v) for k, v in used.items()}
+            end: {k: price(v) for k, v in used.items()}
             for end, used in table.inputs_used.items()
             if end in kept
         },

@@ -12,6 +12,9 @@ import pandas as pd
 
 PERIODS_PER_YEAR = {"1d": 252, "1wk": 52, "1mo": 12}
 
+# Indicators whose outputs are in price units (the others are fractions or 0 to 100).
+PRICE_UNIT_INDICATORS = frozenset({"sma", "ema", "macd", "bollinger_bands", "atr"})
+
 
 def _wilder(series: pd.Series, window: int) -> pd.Series:
     """Wilder's smoothing: recursive average with alpha = 1 / window."""

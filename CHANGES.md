@@ -409,6 +409,13 @@ Deviations and additions:
 - **A metric that is null everywhere always says why.** Notes were kept only for returned
   periods, so asking for a single metric that came out null (P/E without EPS, P/B for
   SBUX or TSM) gave no periods and no notes. A zero denominator is now noted too.
+- **Prices below 1 keep 6 significant digits** instead of 4 decimals, in quotes, history,
+  price-unit indicators (SMA, EMA, MACD, Bollinger Bands, ATR), backtest fills and
+  chart summaries. SHIB-USD showed 0.0. The day change is computed from unrounded
+  prices: JPYUSD=X showed 0% for a 0.39% move. Ratios, returns, volatility, RSI and
+  stochastic still use 4 decimals.
+  Yahoo's own daily bars for such coins are rounded to 6 decimals, so SHIB-USD history,
+  returns and indicators stay coarse; quotes are precise.
 
 ## Packaging
 

@@ -114,3 +114,36 @@ async def test_growth_tool_is_pure_compute():
         tools["tearsheet_calculate_growth_rates"].annotations.open_world_hint is False
     )
     assert r.structured_content["cagr"] is None and r.structured_content["notes"]
+
+
+@pytest.mark.anyio
+async def test_small_prices_survive_indicators_backtest_and_chart(fake_yahoo):
+    t = np.arange(200)
+    fake_yahoo.add("TINY-USD", history=make_ohlcv(3e-06 + 3e-07 * np.sin(t / 8)))
+    dates = {
+        "ticker": "TINY-USD",
+        "start_date": "2024-03-01",
+        "end_date": "2024-12-31",
+    }
+    for indicator in ("sma", "ema", "macd", "bollinger_bands", "atr"):
+        r = await call(
+            "tearsheet_calculate_indicator",
+            {**dates, "indicator": indicator, "response_format": "rows"},
+        )
+        out = r.structured_content
+        assert out["last_close"] > 0
+        assert all(s["max"] != 0 for s in out["summary"].values()), indicator
+        assert all(row["close"] > 0 for row in out["rows"])
+    r = await call(
+        "tearsheet_calculate_indicator", {**dates, "indicator": "volatility"}
+    )
+    latest = r.structured_content["summary"]["volatility"]["latest"]
+    assert latest == round(latest, 4)  # fractions keep fixed decimals
+
+    windows = {"short_window": 5, "long_window": 20}
+    r = await call("tearsheet_backtest_ma_crossover", {**dates, **windows})
+    trades = r.structured_content["trades"]
+    assert trades and all(t["entry_price"] > 0 and t["exit_price"] > 0 for t in trades)
+
+    r = await call("tearsheet_plot_price_chart", dates)
+    assert "Last close 0.00000" in r.structured_content["summary"]

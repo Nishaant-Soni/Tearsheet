@@ -91,3 +91,17 @@ async def test_dividends_unknown_ticker(fake_yahoo):
 async def test_company_info_unknown_ticker(fake_yahoo):
     with pytest.raises(ToolError, match="No data found"):
         await market.get_company_info("ZZZZ")
+
+
+@pytest.mark.anyio
+async def test_quote_change_uses_unrounded_prices(fake_yahoo):
+    fake_yahoo.add(
+        "SHIB-USD", fast_info={"lastPrice": 3.16e-06, "previousClose": 3.21e-06}
+    )
+    fake_yahoo.add(
+        "JPYUSD=X", fast_info={"lastPrice": 0.0062, "previousClose": 0.006175889}
+    )
+    q = await market.get_quote("SHIB-USD")
+    assert (q.last_price, q.previous_close, q.change) == (3.16e-06, 3.21e-06, -5e-08)
+    assert q.change_pct == -0.0156
+    assert (await market.get_quote("JPYUSD=X")).change_pct == 0.0039

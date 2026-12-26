@@ -97,3 +97,11 @@ async def test_pb_ratio_is_plausible_for_adrs_and_share_classes(ticker):
     equity = next(iter(r["inputs_used"].values()))["stockholders_equity"]
     assert pb == pytest.approx(q["market_cap"] / equity, rel=0.05)
     assert 0.3 < pb < (100 if ticker == "AAPL" else 5)
+
+
+async def test_small_price_quote_is_not_rounded_to_zero():
+    q = await call("tearsheet_get_quote", {"ticker": "SHIB-USD"})
+    assert 0 < q["last_price"] < 0.01 and q["previous_close"] > 0
+    assert q["change_pct"] == pytest.approx(
+        q["last_price"] / q["previous_close"] - 1, abs=2e-4
+    )

@@ -30,10 +30,11 @@ from tearsheet.models import (
     DatedValue,
     Quote,
 )
-from tearsheet.serialize import integer, num
+from tearsheet.serialize import integer, num, price
 
 T = TypeVar("T")
 
+RAW_DP = 15  # effectively unrounded
 HISTORY_COLUMNS = ["open", "high", "low", "close", "volume"]
 SUGGESTABLE_TYPES = {
     "EQUITY",
@@ -174,7 +175,7 @@ async def get_history(
 def _read_quote(ticker: str) -> Quote:
     fi = yf.Ticker(ticker).fast_info
     try:
-        last = num(fi["lastPrice"])
+        last = num(fi["lastPrice"], RAW_DP)
     except KeyError:
         last = None
     if last is None:
@@ -186,13 +187,14 @@ def _read_quote(ticker: str) -> Quote:
         except Exception:
             return None
 
-    prev = num(field("previousClose"))
-    change = num(last - prev) if prev is not None else None
+    # Round only the results: rounding inputs first would distort small prices.
+    prev = num(field("previousClose"), RAW_DP)
+    change = last - prev if prev is not None else None
     return Quote(
         ticker=ticker,
-        last_price=last,
-        previous_close=prev,
-        change=change,
+        last_price=price(last),
+        previous_close=price(prev),
+        change=price(change),
         change_pct=num(change / prev) if change is not None and prev else None,
         currency=field("currency"),
         market_cap=num(field("marketCap"), 0),
