@@ -416,6 +416,18 @@ Deviations and additions:
   stochastic still use 4 decimals.
   Yahoo's own daily bars for such coins are rounded to 6 decimals, so SHIB-USD history,
   returns and indicators stay coarse; quotes are precise.
+- **Unknown parameters are errors.** The SDK drops argument names a tool does not have, so
+  a misspelled option ran with its default. Tools now publish
+  `additionalProperties: false` and name the bad parameter, the closest match and the
+  valid ones. Invalid values are explained in plain sentences instead of a raw pydantic
+  error (`tearsheet/validation.py`).
+- **Every tool has a display title, and `mcp` is capped below 3.**
+- **New evaluation questions.** The first set took 0 to 3 tool calls per question, and its
+  Q4 answer predated warm-up bars. It is archived in `evals/v1` with its results.
+  `evaluation.xml` now holds 10 questions that each compare or chain up to seven
+  tickers. Answers are computed without the server (`evals/ground_truth.py`), and
+  `tests/test_live_evals.py` checks that the tools reach the same ones. The new set has
+  not been run against a model yet.
 
 ## Packaging
 
@@ -470,10 +482,10 @@ Tests run offline: yfinance is replaced by a fake and outbound sockets are refus
 
 ## Evaluation
 
-Ten questions in `evaluation.xml` (answers verified independently by
-`evals/ground_truth.py`) were run in Claude Desktop with Claude Opus 5.5 (medium
+Ten questions in `evals/v1/evaluation.xml` (answers verified independently by
+`evals/v1/ground_truth.py`) were run in Claude Desktop with Claude Opus 5.5 (medium
 reasoning, code execution on) against the old and new tool surfaces. Full results are
-in `evals/EVAL_RESULTS.md`.
+in `evals/v1/EVAL_RESULTS.md`.
 
 | Measure | Before | After |
 |---|---|---|

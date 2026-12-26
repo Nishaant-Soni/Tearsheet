@@ -52,7 +52,7 @@ Plot tools return the image, a short text summary (file path, date range, last c
 - Prices are adjusted for splits and dividends by default.
 - Indicators, the backtest and the crossover chart fetch **warm-up bars** before `start_date`, so moving averages and indicators are defined from the first day of the range. Only in-range values are returned, and `warmup_bars_used` says how many were used. If less history exists (a recent listing, or Yahoo's intraday limits), a note says how many bars were available.
 - Intraday limits are checked up front: `1m` covers at most 7 days within the last 30, `5m`/`15m`/`30m` the last 60 days, `1h` the last 730 days.
-- Errors come back as MCP errors (`isError: true`) that say what to change, e.g. a ticker typo (`BRK.B` suggests `BRK-B`) or a date range that is too short.
+- Errors come back as MCP errors (`isError: true`) that say what to change, e.g. a ticker typo (`BRK.B` suggests `BRK-B`) or a date range that is too short. A parameter name the tool does not have is an error too, with the closest valid name, rather than being ignored.
 
 ### Backtest assumptions
 `tearsheet_backtest_ma_crossover` uses daily bars and:
@@ -164,10 +164,10 @@ tearsheet/analysis/         pure functions: indicators, growth, backtest, ratios
 tearsheet/viz/              chart rendering (PNG bytes) and chart file storage
 tearsheet/tools/            thin MCP tool wrappers
 tests/                      offline tests and optional live tests
-evals/, evaluation.xml      before/after evaluation of the tool surface
+evaluation.xml, evals/      evaluation questions and their independent answers (evals/v1: the first set and its results)
 ```
 
-See [CHANGES.md](CHANGES.md) for the mapping from the old tool names, behavior changes and fixed calculation bugs, and [evals/EVAL_RESULTS.md](evals/EVAL_RESULTS.md) for the evaluation results.
+See [CHANGES.md](CHANGES.md) for the mapping from the old tool names, behavior changes and fixed calculation bugs, and [evals/v1/EVAL_RESULTS.md](evals/v1/EVAL_RESULTS.md) for the results of the first evaluation.
 
 ## License
 [MIT](LICENSE)

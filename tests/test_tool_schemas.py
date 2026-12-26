@@ -101,6 +101,7 @@ async def test_names_annotations_and_output_schemas():
     assert set(tools) == set(ONE_CALL_EACH), "add new tools to ONE_CALL_EACH"
     for name, tool in tools.items():
         assert name.startswith("tearsheet_")
+        assert tool.title and "_" not in tool.title, name
         a = tool.annotations
         assert a is not None and None not in (
             a.read_only_hint,
@@ -112,6 +113,7 @@ async def test_names_annotations_and_output_schemas():
         assert tool.output_schema is not None, name
         assert len(tool.description.strip().splitlines()) <= 25, name
         assert "Example" in tool.description, name
+    assert len({t.title for t in tools.values()}) == len(tools)
 
 
 @pytest.mark.anyio
@@ -185,3 +187,67 @@ async def test_bad_ticker_is_error(market_data, name):
         r = await client.call_tool(name, args)
     assert r.is_error
     assert "ZZZZ" in r.content[0].text and "Traceback" not in r.content[0].text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("name", sorted(ONE_CALL_EACH))
+async def test_unknown_parameter_is_rejected(market_data, name):
+    tool = (await list_tools())[name]
+    assert tool.input_schema["additionalProperties"] is False
+    async with Client(main.mcp) as client:
+        r = await client.call_tool(name, {**ONE_CALL_EACH[name], "bogus_option": 1})
+    assert r.is_error
+    text = r.content[0].text
+    assert f"{name} has no parameter 'bogus_option'" in text
+    assert all(param in text for param in tool.input_schema["properties"])
+
+
+@pytest.mark.anyio
+async def test_misspelled_parameter_gets_a_suggestion(market_data):
+    args = {**ONE_CALL_EACH["tearsheet_calculate_indicator"], "windw": 50}
+    async with Client(main.mcp) as client:
+        r = await client.call_tool("tearsheet_calculate_indicator", args)
+    assert r.is_error and "'windw' (did you mean 'window'?)" in r.content[0].text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "name, args, expected",
+    [
+        (
+            "tearsheet_get_quote",
+            {"ticker": "BAD TICKER!"},
+            "ticker: 'BAD TICKER!' is not a valid ticker symbol",
+        ),
+        (
+            "tearsheet_get_price_history",
+            {"tickers": ["ACME", "a b"], "start_date": START},
+            "tickers.1: 'A B' is not a valid ticker symbol",
+        ),
+        ("tearsheet_plot_price_chart", {"ticker": "ACME"}, "start_date is required."),
+        (
+            "tearsheet_calculate_indicator",
+            {"ticker": "ACME", "indicator": "obv", "start_date": START},
+            "indicator: Input should be 'sma', 'ema'",
+        ),
+        (
+            "tearsheet_backtest_ma_crossover",
+            {"ticker": "ACME", "start_date": START, "short_window": 1},
+            "short_window: Input should be greater than or equal to 2 (got 1).",
+        ),
+    ],
+)
+async def test_invalid_arguments_are_explained(market_data, name, args, expected):
+    async with Client(main.mcp) as client:
+        r = await client.call_tool(name, args)
+    assert r.is_error
+    text = r.content[0].text
+    assert expected in text
+    assert "pydantic" not in text and "[type=" not in text
+
+
+@pytest.mark.anyio
+async def test_long_invalid_values_are_shortened(market_data):
+    async with Client(main.mcp) as client:
+        r = await client.call_tool("tearsheet_get_quote", {"ticker": "x" * 5000})
+    assert r.is_error and len(r.content[0].text) < 500

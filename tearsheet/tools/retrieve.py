@@ -30,7 +30,9 @@ from tearsheet.serialize import num, summarize, to_rows
 from tearsheet.server import READ_ONLY_REMOTE, mcp
 
 
-@mcp.tool(name="tearsheet_get_quote", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_get_quote", title="Get stock quote", annotations=READ_ONLY_REMOTE
+)
 async def get_quote(ticker: Ticker) -> Quote:
     """Get the latest price, previous close and day change for one ticker.
 
@@ -46,7 +48,11 @@ async def get_quote(ticker: Ticker) -> Quote:
     return await market.get_quote(ticker)
 
 
-@mcp.tool(name="tearsheet_get_price_history", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_get_price_history",
+    title="Get price history",
+    annotations=READ_ONLY_REMOTE,
+)
 async def get_price_history(
     tickers: Tickers,
     start_date: StartDate,
@@ -110,7 +116,11 @@ async def get_price_history(
     )
 
 
-@mcp.tool(name="tearsheet_get_company_info", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_get_company_info",
+    title="Get company info",
+    annotations=READ_ONLY_REMOTE,
+)
 async def get_company_info(ticker: Ticker) -> CompanyInfo:
     """Get descriptive info for one ticker: name, type, exchange, sector, industry.
 
@@ -125,7 +135,11 @@ async def get_company_info(ticker: Ticker) -> CompanyInfo:
     return await market.get_company_info(ticker)
 
 
-@mcp.tool(name="tearsheet_get_dividends", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_get_dividends",
+    title="Get dividend history",
+    annotations=READ_ONLY_REMOTE,
+)
 async def get_dividends(
     ticker: Ticker, start_date: SinceDate = None
 ) -> DividendsResult:
@@ -151,7 +165,9 @@ async def get_dividends(
     )
 
 
-@mcp.tool(name="tearsheet_get_splits", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_get_splits", title="Get stock splits", annotations=READ_ONLY_REMOTE
+)
 async def get_splits(ticker: Ticker) -> SplitsResult:
     """Get the full stock split history for one ticker.
 
@@ -168,7 +184,11 @@ async def get_splits(ticker: Ticker) -> SplitsResult:
     return SplitsResult(ticker=ticker, count=len(events), splits=events)
 
 
-@mcp.tool(name="tearsheet_get_financial_statement", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_get_financial_statement",
+    title="Get financial statement",
+    annotations=READ_ONLY_REMOTE,
+)
 async def get_financial_statement(
     ticker: Ticker, statement: Statement, period: Period = "annual"
 ) -> FinancialStatementResult:

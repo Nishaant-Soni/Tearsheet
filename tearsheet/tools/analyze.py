@@ -44,7 +44,11 @@ from tearsheet.server import PURE_COMPUTE, READ_ONLY_REMOTE, mcp
 from tearsheet.tools.common import load_fundamentals
 
 
-@mcp.tool(name="tearsheet_calculate_indicator", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_calculate_indicator",
+    title="Calculate technical indicator",
+    annotations=READ_ONLY_REMOTE,
+)
 async def calculate_indicator(
     ticker: Ticker,
     indicator: Indicator,
@@ -143,7 +147,11 @@ async def calculate_indicator(
     )
 
 
-@mcp.tool(name="tearsheet_calculate_growth_rates", annotations=PURE_COMPUTE)
+@mcp.tool(
+    name="tearsheet_calculate_growth_rates",
+    title="Calculate growth rates and CAGR",
+    annotations=PURE_COMPUTE,
+)
 async def calculate_growth_rates(
     values: Annotated[
         list[float],
@@ -178,7 +186,11 @@ def _day(ts) -> str | None:
     return None if ts is None else ts.strftime("%Y-%m-%d")
 
 
-@mcp.tool(name="tearsheet_backtest_ma_crossover", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_backtest_ma_crossover",
+    title="Backtest moving-average crossover",
+    annotations=READ_ONLY_REMOTE,
+)
 async def backtest_ma_crossover(
     ticker: Ticker,
     start_date: StartDate,
@@ -283,7 +295,11 @@ async def backtest_ma_crossover(
     )
 
 
-@mcp.tool(name="tearsheet_get_fundamentals", annotations=READ_ONLY_REMOTE)
+@mcp.tool(
+    name="tearsheet_get_fundamentals",
+    title="Get fundamental ratios",
+    annotations=READ_ONLY_REMOTE,
+)
 async def get_fundamentals(
     ticker: Ticker,
     period: Period = "annual",

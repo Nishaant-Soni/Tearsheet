@@ -75,7 +75,11 @@ def _pct(x: float | None) -> str:
     return "n/a" if x is None else f"{x:+.1%}"
 
 
-@mcp.tool(name="tearsheet_plot_price_chart", annotations=PLOT_LOCAL_WRITE)
+@mcp.tool(
+    name="tearsheet_plot_price_chart",
+    title="Plot price chart",
+    annotations=PLOT_LOCAL_WRITE,
+)
 async def plot_price_chart(
     ticker: Ticker,
     start_date: StartDate,
@@ -122,7 +126,11 @@ async def plot_price_chart(
     )
 
 
-@mcp.tool(name="tearsheet_plot_comparison", annotations=PLOT_LOCAL_WRITE)
+@mcp.tool(
+    name="tearsheet_plot_comparison",
+    title="Plot price comparison",
+    annotations=PLOT_LOCAL_WRITE,
+)
 async def plot_comparison(
     tickers: ComparisonTickers,
     start_date: StartDate,
@@ -183,7 +191,11 @@ def _reasons(data, metric: str, ends: list[str]) -> list[str]:
     return [*partial_notes, *metric_notes]
 
 
-@mcp.tool(name="tearsheet_plot_fundamental", annotations=PLOT_LOCAL_WRITE)
+@mcp.tool(
+    name="tearsheet_plot_fundamental",
+    title="Plot fundamental metric",
+    annotations=PLOT_LOCAL_WRITE,
+)
 async def plot_fundamental(
     ticker: Ticker, metric: PlotMetric, period: Period = "annual"
 ) -> ChartOutput:
@@ -258,7 +270,11 @@ async def plot_fundamental(
     )
 
 
-@mcp.tool(name="tearsheet_plot_ma_crossover", annotations=PLOT_LOCAL_WRITE)
+@mcp.tool(
+    name="tearsheet_plot_ma_crossover",
+    title="Plot moving-average crossover",
+    annotations=PLOT_LOCAL_WRITE,
+)
 async def plot_ma_crossover(
     ticker: Ticker,
     start_date: StartDate,

@@ -1,5 +1,6 @@
-from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
+
+from tearsheet.validation import StrictMCPServer
 
 INSTRUCTIONS = """\
 Tearsheet: stock prices, fundamentals, indicators, backtests and charts from Yahoo Finance.
@@ -15,7 +16,7 @@ Tearsheet: stock prices, fundamentals, indicators, backtests and charts from Yah
 """
 
 # This is the shared MCP server instance
-mcp = MCPServer("tearsheet_mcp", instructions=INSTRUCTIONS)
+mcp = StrictMCPServer("tearsheet_mcp", instructions=INSTRUCTIONS)
 
 # Tools that only read from Yahoo Finance.
 READ_ONLY_REMOTE = ToolAnnotations(
