@@ -131,6 +131,25 @@ def _first(
     return None
 
 
+REVENUE_NOTE = "revenue: "  # prefix, so callers can drop it when revenue is not used
+
+
+def _revenue_note(df: pd.DataFrame, labels: list[str], ends: dict) -> str | None:
+    """Note for periods whose revenue is not Yahoo's Total Revenue.
+
+    `ends` maps column -> period end, for periods that have a revenue value.
+    """
+    total = LABELS["income_statement"]["revenue"][:1]
+    other = [end for col, end in ends.items() if _first(df, total, labels, col) is None]
+    if not other:
+        return None
+    where = "" if len(other) == len(ends) else f" (periods: {', '.join(other)})"
+    return (
+        f"{REVENUE_NOTE}Yahoo does not report Total Revenue, so Operating Revenue is "
+        f"used. The two usually match but can differ for banks and insurers.{where}"
+    )
+
+
 def _shares_outstanding(
     df: pd.DataFrame, labels: list[str], col, end: str
 ) -> tuple[float | None, str]:
@@ -207,6 +226,16 @@ def normalize_statement(
             notes.append(note)
         if any(v is not None for v in values.values()):
             periods.append(FiscalPeriodFields(end, values))
+
+    if statement == "income_statement":
+        ends = {
+            c: end
+            for c in cols
+            if (end := pd.Timestamp(c).strftime("%Y-%m-%d"))
+            and _first(df, mapping["revenue"], labels, c) is not None
+        }
+        if note := _revenue_note(df, labels, ends):
+            notes.append(note)
 
     missing = [name for name in mapping if all(p.fields[name] is None for p in periods)]
     partial = {

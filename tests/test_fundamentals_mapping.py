@@ -158,3 +158,24 @@ def test_fallback_labels_never_listed_as_unmapped():
     ns = normalize_statement(df, "balance_sheet", "annual")
     assert ns.unmapped_labels == ["Goodwill"]
     assert ns.notes == []
+
+
+def test_revenue_note_only_when_total_revenue_is_missing():
+    ends = ["2025-12-31", "2024-12-31"]
+    rows = {"Operating Revenue": [98.0, 90.0], "Net Income": [10.0, 9.0]}
+
+    def result(**extra):
+        df = make_statement({**rows, **extra}, ends)
+        ns = normalize_statement(df, "income_statement", "annual")
+        return [p.fields["revenue"] for p in ns.periods], ns.notes
+
+    values, notes = result()
+    assert values == [98.0, 90.0]
+    assert len(notes) == 1 and "Operating Revenue is used" in notes[0]
+    assert "periods:" not in notes[0]
+
+    values, notes = result(**{"Total Revenue": [np.nan, 91.0]})
+    assert values == [98.0, 91.0]
+    assert notes[0].endswith("(periods: 2025-12-31)")
+
+    assert result(**{"Total Revenue": [100.0, 91.0]}) == ([100.0, 91.0], [])

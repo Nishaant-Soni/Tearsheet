@@ -428,6 +428,15 @@ Deviations and additions:
   tickers. Answers are computed without the server (`evals/ground_truth.py`), and
   `tests/test_live_evals.py` checks that the tools reach the same ones. The new set has
   not been run against a model yet.
+- **Operating Revenue is noted.** In December 2026 Yahoo also stopped returning Total
+  Revenue, so `revenue` falls back to Operating Revenue. They usually match,
+  but not for financial companies: over the same 12 months it was above the total in
+  Yahoo's company info by 4% for JPM, 5% for BAC and 11% for BRK-B. Statements,
+  fundamentals and charts that use revenue now say so.
+- **P/B works for prices quoted in hundredths.** Companies that report in pounds, rand or
+  shekels but trade in pence, cents or agorot (TSCO.L, SBK.JO, LUMI.TA) were treated as
+  a currency mismatch. Market cap is now divided by 100. Real mismatches, such as BP.L
+  (reports in USD), are still null with a note.
 
 ## Packaging
 

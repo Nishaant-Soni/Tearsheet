@@ -105,3 +105,12 @@ async def test_small_price_quote_is_not_rounded_to_zero():
     assert q["change_pct"] == pytest.approx(
         q["last_price"] / q["previous_close"] - 1, abs=2e-4
     )
+
+
+@pytest.mark.parametrize("ticker", ["TSCO.L", "SBK.JO", "LUMI.TA"])
+async def test_pb_ratio_for_prices_quoted_in_hundredths(ticker):
+    r = await call(
+        "tearsheet_get_fundamentals", {"ticker": ticker, "metrics": ["pb_ratio"]}
+    )
+    assert r["periods"], r["notes"]
+    assert 0.2 < r["periods"][0]["metrics"]["pb_ratio"] < 20
