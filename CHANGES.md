@@ -491,6 +491,10 @@ Tests run offline: yfinance is replaced by a fake and outbound sockets are refus
 
 ## Evaluation
 
+The current questions (`evaluation.xml`) were answered 10/10 by Claude Opus 5.6 in 48 tool
+calls. That run also exposed the META revenue bug and a wrong answer in the key; see
+`evals/EVAL_RESULTS.md`. The rest of this section is about the first set.
+
 Ten questions in `evals/v1/evaluation.xml` (answers verified independently by
 `evals/v1/ground_truth.py`) were run in Claude Desktop with Claude Opus 5.5 (medium
 reasoning, code execution on) against the old and new tool surfaces. Full results are
