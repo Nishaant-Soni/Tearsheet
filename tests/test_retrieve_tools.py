@@ -110,3 +110,32 @@ async def test_quote_and_company_info(aapl):
     assert r.structured_content["name"] == "Apple Inc."
     r = await call("tearsheet_get_company_info", {"ticker": "ZZZZ"})
     assert r.is_error
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "start, end, dates",
+    [
+        (None, None, ["2023-11-10", "2024-02-09"]),
+        ("2023-01-01", "2023-12-31", ["2023-11-10"]),
+        (None, "2024-02-09", ["2023-11-10", "2024-02-09"]),  # inclusive
+        (None, "2024-02-08", ["2023-11-10"]),
+        ("2024-02-09", "2024-02-09", ["2024-02-09"]),  # a single day is fine
+        ("2020-01-01", "2020-12-31", []),
+    ],
+)
+async def test_dividend_count_and_total_cover_the_window(aapl, start, end, dates):
+    args = {k: v for k, v in (("start_date", start), ("end_date", end)) if v}
+    r = await call("tearsheet_get_dividends", {"ticker": "AAPL", **args})
+    out = r.structured_content
+    assert [d["date"] for d in out["dividends"]] == dates
+    assert out["count"] == len(dates)
+    assert out["total"] == pytest.approx(0.24 * len(dates))
+    assert (out["start_date"], out["end_date"]) == (start, end)
+
+
+@pytest.mark.anyio
+async def test_dividend_window_must_be_in_order(aapl):
+    args = {"ticker": "AAPL", "start_date": "2024-01-01", "end_date": "2023-01-01"}
+    r = await call("tearsheet_get_dividends", args)
+    assert r.is_error and "is before start_date" in r.content[0].text

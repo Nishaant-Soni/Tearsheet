@@ -20,7 +20,7 @@ Every analysis and plot tool takes a **ticker and a date range** and fetches the
 | `tearsheet_get_quote` | Latest price, previous close, day change, market cap and shares outstanding |
 | `tearsheet_get_price_history` | OHLCV history for 1 to 10 tickers. Returns a summary by default, rows on request |
 | `tearsheet_get_company_info` | Name, type, exchange, sector, industry, country and website |
-| `tearsheet_get_dividends` | Cash dividends per share by ex-date |
+| `tearsheet_get_dividends` | Cash dividends per share by ex-date, with the count and total for an optional date window |
 | `tearsheet_get_splits` | Stock split history (new shares per old share) |
 | `tearsheet_get_financial_statement` | Income statement, balance sheet or cash flow, annual or quarterly, with standard field names |
 

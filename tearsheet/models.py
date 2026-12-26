@@ -94,6 +94,15 @@ SinceDate = Annotated[
     ),
 ]
 
+UntilDate = Annotated[
+    date | None,
+    Field(
+        description="Only include events on or before this date, YYYY-MM-DD "
+        "(inclusive). Omit for no upper limit.",
+        examples=["2023-12-31"],
+    ),
+]
+
 INTRADAY_INTERVALS = frozenset({"1m", "5m", "15m", "30m", "1h"})
 
 # Yahoo limits as enforced by yfinance 1.8: (max span per request, max lookback), days.
@@ -226,7 +235,8 @@ class DatedValue(BaseModel):
 class DividendsResult(BaseModel):
     ticker: str
     start_date: str | None
-    count: int
+    end_date: str | None
+    count: int = Field(description="Dividends in the requested window.")
     total: float = Field(description="Sum of the listed dividends per share.")
     dividends: list[DatedValue] = Field(
         description="Cash dividend per share by ex-date, oldest first."

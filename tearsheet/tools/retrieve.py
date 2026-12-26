@@ -1,8 +1,8 @@
-from datetime import date
 from functools import partial
 
 from tearsheet.data import fundamentals, market
 from tearsheet.data.fundamentals import CORE_FIELDS
+from tearsheet.errors import invalid_input
 from tearsheet.models import (
     INTRADAY_INTERVALS,
     Adjusted,
@@ -24,6 +24,7 @@ from tearsheet.models import (
     Ticker,
     TickerHistory,
     Tickers,
+    UntilDate,
     resolve_range,
 )
 from tearsheet.serialize import num, summarize, to_rows
@@ -141,24 +142,30 @@ async def get_company_info(ticker: Ticker) -> CompanyInfo:
     annotations=READ_ONLY_REMOTE,
 )
 async def get_dividends(
-    ticker: Ticker, start_date: SinceDate = None
+    ticker: Ticker, start_date: SinceDate = None, end_date: UntilDate = None
 ) -> DividendsResult:
     """Get cash dividends per share by ex-date for one ticker.
 
     For dividend yield use tearsheet_get_fundamentals (metric dividend_yield).
-    start_date (optional, YYYY-MM-DD) drops earlier dividends. Amounts are per
-    share in the quote currency, adjusted for later splits. Non-payers return an
-    empty list, not an error.
+    start_date and end_date (both optional and inclusive) limit the ex-dates; count
+    and total cover only that window, so use one call per window to compare years.
+    Amounts are per share in the quote currency, adjusted for later splits. Non-payers
+    return an empty list, not an error.
 
     Returns count, total (sum of listed amounts) and dividends: [{date, value}],
     oldest first.
 
-    Example: {"ticker": "KO", "start_date": "2023-01-01"}
+    Example: {"ticker": "KO", "start_date": "2023-01-01", "end_date": "2023-12-31"}
     """
-    events = await market.get_dividends(ticker, start_date)
+    if start_date and end_date and end_date < start_date:
+        raise invalid_input(
+            f"end_date ({end_date}) is before start_date ({start_date}). Swap them."
+        )
+    events = await market.get_dividends(ticker, start_date, end_date)
     return DividendsResult(
         ticker=ticker,
-        start_date=start_date.isoformat() if isinstance(start_date, date) else None,
+        start_date=start_date.isoformat() if start_date else None,
+        end_date=end_date.isoformat() if end_date else None,
         count=len(events),
         total=num(sum(e.value for e in events)) or 0.0,
         dividends=events,

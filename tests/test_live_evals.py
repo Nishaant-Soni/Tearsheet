@@ -23,8 +23,11 @@ def top(values: dict[str, float], dp: int, pick=max) -> str:
 
 
 async def dividends(ticker: str, first: str, last: str) -> float:
-    r = await call("tearsheet_get_dividends", {"ticker": ticker, "start_date": first})
-    return sum(d["value"] for d in r["dividends"] if d["date"] <= last)
+    r = await call(
+        "tearsheet_get_dividends",
+        {"ticker": ticker, "start_date": first, "end_date": last},
+    )
+    return r["total"]
 
 
 async def backtest(ticker: str, short: int, long: int, start: str, end: str) -> dict:
