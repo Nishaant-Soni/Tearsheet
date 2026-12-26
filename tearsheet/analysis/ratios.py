@@ -227,8 +227,8 @@ ALL_METRICS = tuple(STATEMENT_METRICS) + MARKET_METRICS
 # ------------------------------------------------- market-based (latest only)
 
 
-# Yahoo quotes these listings in hundredths of the currency but reports their EPS in
-# whole units: BP.L trades at 561.7 pence with EPS of 0.42 pounds.
+# Yahoo quotes these listings (and their market cap) in hundredths of the currency but
+# reports EPS and statements in whole units: BP.L is 561.7 pence, EPS 0.42 pounds.
 MINOR_UNITS = {"GBp": "GBP", "ZAc": "ZAR", "ILA": "ILS"}
 
 
@@ -251,7 +251,9 @@ def pe_ratio(
     return Ratio(_div(price, trailing_eps), inputs, notes)
 
 
-def pb_ratio(market_cap: float | None, f: Fields) -> Ratio:
+def pb_ratio(
+    market_cap: float | None, f: Fields, price_currency: str | None = None
+) -> Ratio:
     """Market cap / equity. Price / book value per share would mix share types: the
     price is per listed share, but statements count ordinary shares, which differ for
     ADRs (BP: 6 per ADR) and share classes (BRK-B: 1,500 per Class A share)."""
@@ -260,7 +262,15 @@ def pb_ratio(market_cap: float | None, f: Fields) -> Ratio:
     if equity is not None and equity <= 0:
         text = "pb_ratio: undefined because stockholders' equity is zero or negative."
         return Ratio(None, inputs, [text], {text: equity})
-    return Ratio(_div(market_cap, equity), inputs)
+    notes = []
+    major = MINOR_UNITS.get(price_currency or "")
+    if major and market_cap is not None and equity is not None:
+        market_cap = market_cap / 100
+        notes.append(
+            f"pb_ratio: market cap converted from {price_currency} to {major} (1/100) "
+            "to match equity."
+        )
+    return Ratio(_div(market_cap, equity), inputs, notes)
 
 
 # Statement and listed share counts further apart than this are different share types,
@@ -424,7 +434,7 @@ def compute_fundamentals(
             elif m == "pe_ratio":
                 r = pe_ratio(market.price, market.trailing_eps, market.price_currency)
             elif m == "pb_ratio":
-                r = pb_ratio(market.market_cap, f)
+                r = pb_ratio(market.market_cap, f, market.price_currency)
             else:
                 r = dividend_yield(market.price, market.ttm_dividends)
             values[m] = r.value

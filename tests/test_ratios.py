@@ -282,3 +282,11 @@ def test_pb_skips_partly_reported_balance_sheet():
     reported = {"2026": set(), "2025": {"balance_sheet"}}
     t = r.compute_fundamentals(periods, ["pb_ratio"], _market(), reported)
     assert t.applies_to == {"pb_ratio": "2025"} and t.periods[1][1]["pb_ratio"] == 2.0
+
+
+@pytest.mark.parametrize("currency", ["GBp", "ZAc", "ILA"])
+def test_pb_converts_market_cap_in_hundredths(currency):
+    out = r.pb_ratio(400_000.0, {"stockholders_equity": 2000.0}, currency)
+    assert out.value == 2.0
+    assert any(f"converted from {currency}" in n for n in out.notes)
+    assert r.pb_ratio(400_000.0, {"stockholders_equity": 2000.0}, "GBP").value == 200.0

@@ -433,6 +433,10 @@ Deviations and additions:
   but not for financial companies: over the same 12 months it was above the total in
   Yahoo's company info by 4% for JPM, 5% for BAC and 11% for BRK-B. Statements,
   fundamentals and charts that use revenue now say so.
+- **P/B works for prices quoted in hundredths.** Companies that report in pounds, rand or
+  shekels but trade in pence, cents or agorot (TSCO.L, SBK.JO, LUMI.TA) were treated as
+  a currency mismatch. Market cap is now divided by 100. Real mismatches, such as BP.L
+  (reports in USD), are still null with a note.
 
 ## Packaging
 

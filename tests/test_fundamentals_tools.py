@@ -211,3 +211,18 @@ async def test_operating_revenue_is_noted_where_revenue_is_used(acme):
         "tearsheet_plot_fundamental", {"ticker": "ACME", "metric": "net_margin"}
     )
     assert "Operating Revenue is used" in r.structured_content["summary"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("reporting, expected", [("GBP", 2.0), ("USD", None)])
+async def test_pb_for_listing_priced_in_pence(acme, reporting, expected):
+    acme.fast_info.update({"currency": "GBp", "lastPrice": 4000.0, "marketCap": 4e5})
+    acme.info["financialCurrency"] = reporting
+    r = await call(
+        "tearsheet_get_fundamentals",
+        {"ticker": "ACME", "metrics": ["pe_ratio", "pb_ratio"]},
+    )
+    out = r.structured_content
+    assert out["periods"][0]["metrics"] == {"pe_ratio": 20.0, "pb_ratio": expected}
+    text = "market cap converted from GBp" if expected else "statements are in USD"
+    assert any(text in n for n in out["notes"])

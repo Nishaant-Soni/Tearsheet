@@ -9,6 +9,7 @@ from functools import partial
 from tearsheet.analysis.ratios import (
     MARKET_METRICS,
     METRIC_FIELDS,
+    MINOR_UNITS,
     FundamentalsTable,
     MarketInputs,
     compute_fundamentals,
@@ -87,7 +88,9 @@ async def load_fundamentals(
         if "pe_ratio" in metrics:
             trailing_eps = await fundamentals.get_trailing_eps(ticker)
         mismatch = None
-        if currency and quote.currency and currency != quote.currency:
+        # GBp prices match GBP statements: pb_ratio converts the hundredths.
+        price_currency = MINOR_UNITS.get(quote.currency or "", quote.currency)
+        if currency and price_currency and currency != price_currency:
             mismatch = (
                 f"pb_ratio: statements are in {currency} but the price is in "
                 f"{quote.currency}, so it is not computed."
