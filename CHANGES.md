@@ -416,6 +416,11 @@ Deviations and additions:
   stochastic still use 4 decimals.
   Yahoo's own daily bars for such coins are rounded to 6 decimals, so SHIB-USD history,
   returns and indicators stay coarse; quotes are precise.
+- **Unknown parameters are errors.** The SDK drops argument names a tool does not have, so
+  a misspelled option ran with its default. Tools now publish
+  `additionalProperties: false` and name the bad parameter, the closest match and the
+  valid ones. Invalid values are explained in plain sentences instead of a raw pydantic
+  error (`tearsheet/validation.py`).
 
 ## Packaging
 
