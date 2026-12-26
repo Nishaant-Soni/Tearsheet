@@ -426,13 +426,13 @@ Deviations and additions:
   Q4 answer predated warm-up bars. It is archived in `evals/v1` with its results.
   `evaluation.xml` now holds 10 questions that each compare or chain up to seven
   tickers. Answers are computed without the server (`evals/ground_truth.py`), and
-  `tests/test_live_evals.py` checks that the tools reach the same ones. The new set has
-  not been run against a model yet.
-- **Operating Revenue is noted.** In December 2026 Yahoo also stopped returning Total
-  Revenue, so `revenue` falls back to Operating Revenue. They usually match,
-  but not for financial companies: over the same 12 months it was above the total in
-  Yahoo's company info by 4% for JPM, 5% for BAC and 11% for BRK-B. Statements,
-  fundamentals and charts that use revenue now say so.
+  `tests/test_live_evals.py` checks that the tools reach the same ones.
+- **Revenue no longer relies on Operating Revenue where it can be avoided.** In December
+  2026 Yahoo also stopped returning Total Revenue, and `revenue` fell back to Operating
+  Revenue. That is too low for META (2025: $198.4B against $201.0B reported), which
+  shifted its margins and growth. `revenue` is now gross profit plus cost of revenue.
+  Companies without those rows (JPM, BRK-B) still use Operating Revenue, which can
+  differ from the total. A note says which was used wherever revenue is.
 - **P/B works for prices quoted in hundredths.** Companies that report in pounds, rand or
   shekels but trade in pence, cents or agorot (TSCO.L, SBK.JO, LUMI.TA) were treated as
   a currency mismatch. Market cap is now divided by 100. Real mismatches, such as BP.L

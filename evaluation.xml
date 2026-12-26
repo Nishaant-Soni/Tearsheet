@@ -33,7 +33,7 @@
   <!-- Q7. Expected tools: tearsheet_get_fundamentals x6. -->
   <qa_pair>
     <question>Heavy investment has squeezed cash generation at some large tech companies. Define free cash flow margin as (operating cash flow minus capital expenditure) divided by revenue. Among AAPL, MSFT, GOOGL, AMZN, META and NVDA, whose margin changed for the worse by the most from the fiscal year ending in 2024 to the one ending in 2025, and by how many percentage points? Answer in the form TICKER:CHANGE as a negative number rounded to 1 decimal, e.g. ABC:-1.2.</question>
-    <answer>META:-10.0</answer>
+    <answer>META:-9.9</answer>
   </qa_pair>
   <!-- Q8. Expected tools: tearsheet_get_dividends x5 + tearsheet_get_price_history (adjusted=false). -->
   <qa_pair>

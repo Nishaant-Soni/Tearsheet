@@ -192,7 +192,8 @@ async def test_pe_uses_unrounded_eps_for_penny_stocks(acme):
 @pytest.mark.anyio
 async def test_operating_revenue_is_noted_where_revenue_is_used(acme):
     df = acme.statements["financials"]
-    acme.statements["financials"] = df.rename({"Total Revenue": "Operating Revenue"})
+    df = df.rename({"Total Revenue": "Operating Revenue"})
+    acme.statements["financials"] = df.drop("Gross Profit")  # like a bank
 
     async def notes(metric):
         r = await call(

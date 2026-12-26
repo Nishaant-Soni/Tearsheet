@@ -179,3 +179,20 @@ def test_revenue_note_only_when_total_revenue_is_missing():
     assert notes[0].endswith("(periods: 2025-12-31)")
 
     assert result(**{"Total Revenue": [100.0, 91.0]}) == ([100.0, 91.0], [])
+
+
+def test_revenue_prefers_gross_profit_plus_cost_over_operating_revenue():
+    # META 2024: Operating Revenue leaves out part of the 164.501B it reported.
+    rows = {
+        "Operating Revenue": [162.779, 50.0],
+        "Gross Profit": [134.340, np.nan],
+        "Cost Of Revenue": [30.161, 20.0],
+    }
+    ends = ["2024-12-31", "2023-12-31"]
+    ns = normalize_statement(make_statement(rows, ends), "income_statement", "annual")
+    assert [p.fields["revenue"] for p in ns.periods] == [164.501, 50.0]
+    derived, operating = ns.notes
+    assert "gross profit plus cost of revenue" in derived
+    assert derived.endswith("(periods: 2024-12-31)")
+    assert "Operating Revenue is used" in operating
+    assert operating.endswith("(periods: 2023-12-31)")
