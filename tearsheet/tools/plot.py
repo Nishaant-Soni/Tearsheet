@@ -11,6 +11,7 @@ from mcp.types import CallToolResult, TextContent
 from tearsheet.analysis import backtest
 from tearsheet.analysis.ratios import CURRENCY_METRICS, METRIC_UNITS
 from tearsheet.data import market
+from tearsheet.data.fundamentals import REVENUE_NOTE
 from tearsheet.data.warmup import get_history_with_warmup
 from tearsheet.models import (
     ChartResult,
@@ -247,7 +248,8 @@ async def plot_fundamental(
         "amount": currency,
         "per_share": f"{currency} per share",
     }[unit]
-    notes = "".join(f" {n}" for n in reasons)
+    revenue_notes = [n for n in data.statement_notes if n.startswith(REVENUE_NOTE)]
+    notes = "".join(f" {n}" for n in [*revenue_notes, *reasons])
     if omitted:
         why = " ".join(_reasons(data, metric, omitted))
         notes += f" Not plotted, no {metric} value: {', '.join(omitted)}." + (

@@ -187,3 +187,27 @@ async def test_pe_uses_unrounded_eps_for_penny_stocks(acme):
     (period,) = out["periods"]
     assert period["metrics"]["pe_ratio"] == 12.5
     assert out["inputs_used"][period["period_end"]]["trailing_eps"] == 0.00004
+
+
+@pytest.mark.anyio
+async def test_operating_revenue_is_noted_where_revenue_is_used(acme):
+    df = acme.statements["financials"]
+    acme.statements["financials"] = df.rename({"Total Revenue": "Operating Revenue"})
+
+    async def notes(metric):
+        r = await call(
+            "tearsheet_get_fundamentals", {"ticker": "ACME", "metrics": [metric]}
+        )
+        return " ".join(r.structured_content["notes"])
+
+    assert "Operating Revenue is used" in await notes("net_margin")
+    assert "Operating Revenue" not in await notes("roe")
+    r = await call(
+        "tearsheet_get_financial_statement",
+        {"ticker": "ACME", "statement": "income_statement"},
+    )
+    assert "Operating Revenue is used" in r.structured_content["notes"][0]
+    r = await call(
+        "tearsheet_plot_fundamental", {"ticker": "ACME", "metric": "net_margin"}
+    )
+    assert "Operating Revenue is used" in r.structured_content["summary"]

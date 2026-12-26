@@ -14,7 +14,7 @@ from tearsheet.analysis.ratios import (
     compute_fundamentals,
 )
 from tearsheet.data import fundamentals, market
-from tearsheet.data.fundamentals import FIELD_STATEMENT, LABELS
+from tearsheet.data.fundamentals import FIELD_STATEMENT, LABELS, REVENUE_NOTE
 from tearsheet.models import AsOfPrice
 
 _DATED_NOTE = re.compile(r"^(\d{4}-\d{2}-\d{2}): ")
@@ -69,7 +69,11 @@ async def load_fundamentals(
             partial(fundamentals.get_merged_fields, ticker, period, statements),
             partial(fundamentals.get_financial_currency, ticker),
         )
-        periods, statement_notes = merged.periods, merged.notes
+        periods = merged.periods
+        uses_revenue = any("revenue" in METRIC_FIELDS[m] for m in metrics)
+        statement_notes = [
+            n for n in merged.notes if uses_revenue or not n.startswith(REVENUE_NOTE)
+        ]
         partial_notes = merged.partial_notes()
         fully_reported = {end: merged.complete(end) for end, _ in periods}
 
