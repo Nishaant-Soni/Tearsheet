@@ -475,6 +475,13 @@ class BacktestResult(BaseModel):
     avg_trade_return: float | None
     exposure: float | None = Field(description="Fraction of bars holding a position.")
     trades: list[BacktestTrade]
+    buy_signals_in_range: int = Field(
+        description="Buy crossovers dated in [start_date, end_date]. Leaves out one on "
+        "the last warm-up bar, which buy_signal_dates does list."
+    )
+    sell_signals_in_range: int = Field(
+        description="Sell crossovers dated in [start_date, end_date]."
+    )
     buy_signal_dates: list[str]
     sell_signal_dates: list[str]
     notes: list[str]

@@ -72,7 +72,7 @@ async def q2():
     total = 0
     for t in ("AAPL", "MSFT", "AMZN", "GOOGL", "META", "NVDA"):
         r = await backtest(t, 20, 50, "2023-01-01", "2025-12-31")
-        total += len([d for d in r["buy_signal_dates"] if d >= "2023-01-01"])
+        total += r["buy_signals_in_range"]
     return str(total)
 
 

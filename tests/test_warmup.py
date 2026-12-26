@@ -160,6 +160,32 @@ def test_crossover_on_last_warmup_bar_is_a_buy_signal():
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("offset, counted", [(1, False), (0, True)])
+async def test_signal_count_leaves_out_a_warmup_crossover(fake_yahoo, offset, counted):
+    raw = v_shape()
+    fake_yahoo.add("VEE", history=raw)
+    df = normalize_history(raw)
+    signals = crossover_signals(df["close"], SHORT, LONG)["signal"]
+    k = int(np.flatnonzero(signals == 1)[0])
+    first = k + offset  # start the day after the cross, or on the day itself
+    r = await call(
+        "tearsheet_backtest_ma_crossover",
+        {
+            "ticker": "VEE",
+            "start_date": day(df.index[first]),
+            "end_date": day(df.index[-1]),
+            "short_window": SHORT,
+            "long_window": LONG,
+        },
+    )
+    assert day(df.index[k]) in r["buy_signal_dates"]  # listed either way
+    assert r["buy_signals_in_range"] == int((signals.iloc[first:] == 1).sum())
+    assert r["buy_signals_in_range"] == len(r["buy_signal_dates"]) - (not counted)
+    assert r["sell_signals_in_range"] == len(r["sell_signal_dates"])
+    assert counted != any("does not count it" in n for n in r["notes"])
+
+
+@pytest.mark.anyio
 async def test_buy_and_hold_is_first_in_range_open_to_last_close(fake_yahoo):
     raw = v_shape()
     fake_yahoo.add("VEE", history=raw)

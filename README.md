@@ -61,6 +61,7 @@ Plot tools return the image, a short text summary (file path, date range, last c
 - **fills at the open of bar t+1**, never at the signal bar's close. A signal on the last bar is not filled. A signal on the last warm-up bar fills at the first in-range open and keeps its earlier `signal_date`,
 - with `entry_mode="crossover"` (default) enters only on a fresh buy signal; with `entry_mode="state"` is long whenever the short SMA is above the long SMA, including from the first in-range bar,
 - lists only crossovers in `buy_signal_dates` and `sell_signal_dates`. A state-mode entry at the start of the range is not a crossover, so it appears in `trades` but not in `buy_signal_dates`,
+- counts crossovers inside the range in `buy_signals_in_range` and `sell_signals_in_range`. A crossover on the last warm-up bar is in `buy_signal_dates` but not in the count,
 - is long-only, fully invested or flat,
 - charges `cost_bps` (default 5) on every entry and exit, with no other slippage model,
 - marks the position to market every day, so max drawdown includes dips during open trades,
