@@ -1,5 +1,8 @@
 """MCP conventions across the whole tool surface, via the in-memory client."""
 
+import tomllib
+from pathlib import Path
+
 import numpy as np
 import pytest
 from mcp import Client
@@ -92,6 +95,10 @@ def market_data(acme, fake_yahoo):
 async def test_server_name_and_instructions():
     async with Client(main.mcp) as client:
         assert client.server_info.name == "tearsheet_mcp"
+        pyproject = tomllib.loads(
+            (Path(__file__).parents[1] / "pyproject.toml").read_text()
+        )
+        assert client.server_info.version == pyproject["project"]["version"]
         assert "fractions" in client.instructions and "ticker" in client.instructions
 
 
