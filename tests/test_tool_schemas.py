@@ -101,6 +101,7 @@ async def test_names_annotations_and_output_schemas():
     assert set(tools) == set(ONE_CALL_EACH), "add new tools to ONE_CALL_EACH"
     for name, tool in tools.items():
         assert name.startswith("tearsheet_")
+        assert tool.title and "_" not in tool.title, name
         a = tool.annotations
         assert a is not None and None not in (
             a.read_only_hint,
@@ -112,6 +113,7 @@ async def test_names_annotations_and_output_schemas():
         assert tool.output_schema is not None, name
         assert len(tool.description.strip().splitlines()) <= 25, name
         assert "Example" in tool.description, name
+    assert len({t.title for t in tools.values()}) == len(tools)
 
 
 @pytest.mark.anyio
