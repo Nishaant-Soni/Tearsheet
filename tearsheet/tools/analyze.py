@@ -300,12 +300,11 @@ async def get_fundamentals(
     and pb_ratio are null with a note; book_value_per_share stays negative.
 
     pe_ratio, pb_ratio and dividend_yield use the current price (as_of_price) and
-    each fill one period, listed in as_of_price.applies_to: pe_ratio the newest with
-    diluted EPS (TTM of 4 quarters for quarterly; null when EPS <= 0), pb_ratio the
-    newest with equity and shares, dividend_yield the newest. Partially reported
-    periods carry a note. dividend_yield = trailing 12 months of
-    dividends / price. inputs_used lists the inputs per period; notes explain
-    fallbacks and nulls.
+    each fill one period, listed in as_of_price.applies_to: pb_ratio the newest with
+    equity and shares, the other two the newest. pe_ratio = price / trailing-12-month
+    EPS for both annual and quarterly (null when EPS <= 0); dividend_yield = trailing
+    12 months of dividends / price. Partially reported periods carry a note.
+    inputs_used lists the inputs per period; notes explain fallbacks and nulls.
 
     Example: {"ticker": "AAPL", "metrics": ["gross_margin", "debt_to_equity"]}
     """

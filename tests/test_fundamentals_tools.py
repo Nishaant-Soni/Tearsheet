@@ -52,18 +52,39 @@ async def test_fundamentals_annual_values(acme):
 
 
 @pytest.mark.anyio
-async def test_fundamentals_quarterly_uses_ttm_eps(acme):
+@pytest.mark.parametrize("period", ["annual", "quarterly"])
+async def test_pe_is_trailing_twelve_months_for_both_periods(acme, period):
+    acme.info["trailingEps"] = 1.6  # differs from every statement EPS
     r = await call(
         "tearsheet_get_fundamentals",
-        {
-            "ticker": "ACME",
-            "period": "quarterly",
-            "metrics": ["net_margin", "pe_ratio"],
-        },
+        {"ticker": "ACME", "period": period, "metrics": ["net_margin", "pe_ratio"]},
     )
     out = r.structured_content
-    assert out["periods"][0]["metrics"] == {"net_margin": 0.2, "pe_ratio": 20.0}
+    assert out["periods"][0]["metrics"] == {"net_margin": 0.2, "pe_ratio": 25.0}
+    assert out["inputs_used"]["2025-06-30"]["trailing_eps"] == 1.6
     assert any("trailing-twelve-month" in n for n in out["notes"])
+
+
+@pytest.mark.anyio
+async def test_pe_works_when_yahoo_has_no_statement_eps(acme, fake_yahoo):
+    # Since late 2026 Yahoo returns no EPS or diluted share rows.
+    df = acme.statements["financials"]
+    acme.statements["financials"] = df.drop(["Diluted EPS", "Diluted Average Shares"])
+    r = await call("tearsheet_get_fundamentals", {"ticker": "ACME"})
+    assert r.structured_content["periods"][0]["metrics"]["pe_ratio"] == 20.0
+    assert fake_yahoo.info_calls == ["ACME"]  # currency and EPS share one request
+
+
+@pytest.mark.anyio
+async def test_pe_computed_for_adr_reporting_in_another_currency(acme):
+    acme.info["financialCurrency"] = "TWD"
+    r = await call(
+        "tearsheet_get_fundamentals",
+        {"ticker": "ACME", "metrics": ["pe_ratio", "pb_ratio"]},
+    )
+    out = r.structured_content
+    assert out["periods"][0]["metrics"] == {"pe_ratio": 20.0, "pb_ratio": None}
+    assert any(n.startswith("pb_ratio: statements are in TWD") for n in out["notes"])
 
 
 @pytest.mark.anyio

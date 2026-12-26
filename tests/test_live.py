@@ -75,3 +75,13 @@ async def test_negative_equity_roe_is_null(ticker):
     assert negative, f"{ticker} no longer reports negative equity; pick another ticker"
     for p in negative:
         assert p["metrics"]["roe"] is None
+
+
+@pytest.mark.parametrize("ticker", ["AAPL", "BRK-B", "TSM", "BP.L"])
+async def test_pe_ratio_is_reported_and_plausible(ticker):
+    # Catches Yahoo dropping EPS, ADR/share-class mismatches and pence vs pounds.
+    r = await call(
+        "tearsheet_get_fundamentals", {"ticker": ticker, "metrics": ["pe_ratio"]}
+    )
+    assert r["periods"], r["notes"]
+    assert 2 < r["periods"][0]["metrics"]["pe_ratio"] < 200

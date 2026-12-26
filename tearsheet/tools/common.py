@@ -63,17 +63,21 @@ async def load_fundamentals(
             partial(market.get_quote, ticker),
             partial(market.get_dividends, ticker, date.today() - timedelta(days=365)),
         )
+        trailing_eps = None
+        if "pe_ratio" in metrics:
+            trailing_eps = await fundamentals.get_trailing_eps(ticker)
         mismatch = None
         if currency and quote.currency and currency != quote.currency:
             mismatch = (
-                f"pe_ratio and pb_ratio: statements are in {currency} but the price "
-                f"is in {quote.currency}, so they are not computed."
+                f"pb_ratio: statements are in {currency} but the price is in "
+                f"{quote.currency}, so it is not computed."
             )
         inputs = MarketInputs(
             price=quote.last_price,
-            period=period,
             ttm_dividends=sum(d.value for d in dividends),
             currency_mismatch=mismatch,
+            trailing_eps=trailing_eps,
+            price_currency=quote.currency,
         )
         if not periods:
             periods = [(date.today().isoformat(), {})]

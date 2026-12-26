@@ -254,6 +254,7 @@ def acme(fake_yahoo: FakeYahoo) -> FakeSymbol:
             "longName": "Acme Corp",
             "quoteType": "EQUITY",
             "financialCurrency": "USD",
+            "trailingEps": 2.0,
         },
         statements={
             "financials": make_statement(income, ANNUAL_ENDS),

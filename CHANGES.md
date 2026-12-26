@@ -393,6 +393,15 @@ Deviations and additions:
   only partly reported so far, and none of the requested metrics has a value yet."`
   Older columns that have aged out of Yahoo's window still drop off silently.
 
+- **P/E is always trailing twelve months.** It is price / Yahoo's trailing EPS for both
+  `period` values, and sits on the newest period. In December 2026 Yahoo stopped
+  returning EPS and diluted share counts in statements, so P/E was null for every
+  ticker. This replaces the annual-EPS and four-quarter-sum rules described above.
+  - Trailing EPS is per listed share in the listing's currency, so P/E now works for
+    ADRs that report in another currency (TSM) and for share classes (BRK-B). The
+    currency check applies to P/B only.
+  - Prices quoted in hundredths (GBp, ZAc, ILA) are divided by 100 to match EPS.
+
 ## Packaging
 
 - **Installable with `uvx`.** The project builds as a package (hatchling) with a
@@ -442,7 +451,7 @@ P4/P5 scenarios were re-run against commit `41f093a` to confirm the old behavior
 | Cache growth (A4) | expired entries and locks kept forever | `test_cache.py::test_expired_entries_are_swept_on_next_set`, `test_locks_do_not_outgrow_live_keys`, `test_max_entries_evicts_closest_to_expiry` |
 
 Tests run offline: yfinance is replaced by a fake and outbound sockets are refused.
-`uv run pytest -m live` runs four optional checks against Yahoo Finance.
+`uv run pytest -m live` runs the optional checks against Yahoo Finance.
 
 ## Evaluation
 

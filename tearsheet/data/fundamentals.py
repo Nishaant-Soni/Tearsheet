@@ -78,7 +78,7 @@ _ATTRS = {
 }
 
 _statement_cache = TTLCache()
-_currency_cache = TTLCache()
+_facts_cache = TTLCache()
 
 
 @dataclass
@@ -353,19 +353,33 @@ async def get_merged_fields(
     return MergedFields(ordered, sources, list(statements), notes, partly)
 
 
-async def get_financial_currency(ticker: str) -> str | None:
-    """Reporting currency of the statements (can differ from the quote currency)."""
+async def _company_facts(ticker: str) -> dict:
+    """The few `.info` values the statement tools need, from one cached request."""
 
     async def load() -> dict:
         info = await run_yf(ticker, lambda: yf.Ticker(ticker).info or {})
-        return {"currency": info.get("financialCurrency") or info.get("currency")}
+        return {
+            "currency": info.get("financialCurrency") or info.get("currency"),
+            "trailing_eps": num(info.get("trailingEps")),
+        }
 
-    cached = await _currency_cache.get_or_load(
-        ("currency", ticker), STATEMENT_TTL, load
-    )
-    return cached["currency"]
+    return await _facts_cache.get_or_load(("facts", ticker), STATEMENT_TTL, load)
+
+
+async def get_financial_currency(ticker: str) -> str | None:
+    """Reporting currency of the statements (can differ from the quote currency)."""
+    return (await _company_facts(ticker))["currency"]
+
+
+async def get_trailing_eps(ticker: str) -> float | None:
+    """Trailing-twelve-month EPS per listed share, in the listing's currency.
+
+    Yahoo already converts it for ADRs and share classes (TSM, BRK-B). Statement EPS
+    is not used: Yahoo stopped returning it, and it is per ordinary share.
+    """
+    return (await _company_facts(ticker))["trailing_eps"]
 
 
 def clear_caches() -> None:
     _statement_cache.clear()
-    _currency_cache.clear()
+    _facts_cache.clear()
