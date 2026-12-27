@@ -46,3 +46,23 @@ One run per question, so this shows what the tools make possible, not how reliab
   questions should use data the model cannot know, as Q8 does with 2026 figures.
 - **Two totals could come from the tools.** `tearsheet_get_dividends` has no end date
   (Q1, Q8) and the backtest lists signal dates without a count (Q2).
+
+## Reruns on 1.1.0
+
+Three questions were asked again after the fixes above, on 2026-12-26, each in a new chat
+with the same model and settings. The scores above are unchanged.
+
+| Q | Version | Expected | Claude's answer | Correct | Tool calls | Notes |
+|---|---|---|---|---|---|---|
+| 7 | before the revenue fix | META:-9.9 | META:-10.0 | No | 6 | Run on the old server by mistake. `tearsheet_get_fundamentals` x6. |
+| 7 | 1.1.0 | META:-9.9 | META:-9.9 | Yes | 6 | `tearsheet_get_fundamentals` x6. No web search, nothing from memory. |
+| 1 | 1.1.0 | MCD:19.8 | MCD:19.8 | Yes | 6 | `tearsheet_get_dividends` x6, each with one window for 2022 to 2024. |
+| 2 | 1.1.0 | 42 | 42 | Yes | 6 | `tearsheet_backtest_ma_crossover` x6, adding up `buy_signals_in_range`. |
+
+- **The revenue fix helps with Q7.** On the old server Claude got it right once, by noticing
+  the wrong revenue and searching the web, and wrong once, by trusting it. On 1.1.0 it was
+  right from Tearsheet alone, though that is a single run.
+- **`end_date` did not remove the adding up in Q1.** Claude chose one three-year window per
+  company over a call per year, so it still totalled 2022 and 2024 itself, correctly.
+- **The signal counts did what they were for.** In Q2 Claude added up six counts instead of
+  counting 42 dates.
