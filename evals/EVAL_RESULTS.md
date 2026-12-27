@@ -59,8 +59,9 @@ with the same model and settings. The scores above are unchanged.
 | 1 | 1.1.0 | MCD:19.8 | MCD:19.8 | Yes | 6 | `tearsheet_get_dividends` x6, each with one window for 2022 to 2024. |
 | 2 | 1.1.0 | 42 | 42 | Yes | 6 | `tearsheet_backtest_ma_crossover` x6, adding up `buy_signals_in_range`. |
 
-- **The revenue fix is what makes Q7 reliable.** On the old server Claude got it right once,
-  by noticing the wrong revenue and searching the web, and wrong once, by trusting it.
+- **The revenue fix helps with Q7.** On the old server Claude got it right once, by noticing
+  the wrong revenue and searching the web, and wrong once, by trusting it. On 1.1.0 it was
+  right from Tearsheet alone, though that is a single run.
 - **`end_date` did not remove the adding up in Q1.** Claude chose one three-year window per
   company over a call per year, so it still totalled 2022 and 2024 itself, correctly.
 - **The signal counts did what they were for.** In Q2 Claude added up six counts instead of
